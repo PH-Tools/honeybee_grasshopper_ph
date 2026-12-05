@@ -15,7 +15,7 @@ STATUS: CANONICAL
 This repo has no model logic of its own — it calls into upstream PyPI libraries, **pinned in `requirements.txt`**:
 
 - `honeybee_ph` — the PH data model (and the test suite for the workers here).
-- `PHX` — PHPP/WUFI serialization and export.
+- `PHX` — PHPP/WUFI serialization and export. Required as **`PHX[all]`**, in `requirements.txt` and in the installer's `requirements` panel: from PHX 1.60 the Excel libraries (`xlwings`, `openpyxl`) arrive only through a PHX extra, and "Write to PHPP" needs `xlwings`. The installer drops the `[...]` when it looks for the installed `dist-info` folder, and both release scripts keep it when they rewrite the pin.
 - `PH_units` — unit conversion.
 - `honeybee_ref` — document/reference tracking.
 

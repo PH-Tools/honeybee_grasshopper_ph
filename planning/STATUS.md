@@ -2,12 +2,13 @@
 
 Master index of tracked planning work in honeybee_grasshopper_ph.
 
-_Last updated: 2026-10-24_
+_Last updated: 2026-12-04_
 
 ## Active / current work
 
 | Item | Kind | Status | Issue | Pointer |
 |------|------|--------|-------|---------|
+| Installer requires `PHX[all]` (PHX optional-dependency extras) | Refactor (cross-repo; packet owned by PHX) | **Implemented on branch** `fix/installer-phx-extras` (2026-12-04) — the `requirements` panel and `requirements.txt` ask for `PHX[all]`; the installer strips the extras before its `dist-info` check; `update_installer_ghx.py` and `update_requirements.py` keep the extras when they rewrite the pin. Checked by running the installer's own functions and both scripts on `PHX[all]`. Owed: a fresh Grasshopper install on macOS and Windows that writes to a PHPP | [PHX#157](https://github.com/PH-Tools/PHX/issues/157) | PHX `planning/refactor/optional-dependency-extras.md` §4.1 |
 | Create PH Equipment: dryer type 7 + METr names in hover text | UX (cross-repo; packet owned by PHX) | **Complete** (packet archived 2026-10-24) (2026-10-24, PR [#101](https://github.com/PH-Tools/honeybee_grasshopper_ph/pull/101)) — stage 4: `dryer_type` description lists 1–7 with METr labels. Released as [Honeybee-PH v1.43.1](https://github.com/PH-Tools/honeybee_grasshopper_ph/releases/tag/v1.43.1) with the `honeybee-ph` pin at 1.33.68; deployed text verified in Rhino site-packages, canvas hover not viewed | [PHX#160](https://github.com/PH-Tools/PHX/issues/160) | `PHX/planning/archive/dryer-type-metr.md` |
 | Phius MF custom MEL/Lighting export `reference_quantity = 2` | Bug fix (cross-repo; **fix landed here**, packet owned by `honeybee_ph`) | **Merged** (2026-08-25, PR #69) — the six MF MEL/lighting builders now construct from `ph_default_equip[...]["PHIUS"]` so `reference_quantity = 5`. Remaining: canvas re-export confirming `<ReferenceQuantity>5</ReferenceQuantity>` in the WUFI XML and `"refQ": 5` in the METr JSON, then release. See the packet §10 for the open WUFI import question | [#76](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/76) | [`honeybee_ph/planning/archive/phius-mf-custom-load-reference-quantity/`](https://github.com/PH-Tools/honeybee_ph/blob/main/planning/archive/phius-mf-custom-load-reference-quantity/README.md) |
 | Remove deprecated 'Add PH Equipment' + 'Phius MF Res Calculator' | Refactor (upstream `honeybee_ph` #79 step 1 released 1.33.65) | **Released** (2026-09-12, v1.40.0; PR #87) — both dead components, their workers, registry entries, and the MF calc `.ghuser` deleted; `_deprecated_/` package gone; canvas export check passed, issue closed. Remaining: the v1.40.0 notes are auto-generated and do not yet name the replacement components | [#84](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/84) | issue-only (spec in #84) |
