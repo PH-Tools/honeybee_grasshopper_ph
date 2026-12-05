@@ -251,7 +251,7 @@
                     <item name="Name" type_name="gh_string" type_code="10">Scribble</item>
                     <item name="NickName" type_name="gh_string" type_code="10">Scribble</item>
                     <item name="Size" type_name="gh_single" type_code="5">50</item>
-                    <item name="Text" type_name="gh_string" type_code="10">OCT 24, 2026 [v1.44.0]</item>
+                    <item name="Text" type_name="gh_string" type_code="10">DEC 05, 2026 [v1.44.1]</item>
                   </items>
                   <chunks count="1">
                     <chunk name="Attributes">
@@ -1351,8 +1351,8 @@ EM January 9, 2026</item>
                     <item name="UserText" type_name="gh_string" type_code="10">plotly&gt;=5.24.1
 ladybug-rhino&gt;=1.44.9
 honeybee-ph&gt;=1.33.68
-PHX[all]&gt;=1.57.7
-PH-units&gt;=1.5.42</item>
+PHX[all]&gt;=1.59.4
+PH-units&gt;=1.5.43</item>
                   </items>
                   <chunks count="2">
                     <chunk name="Attributes">
