@@ -883,7 +883,7 @@ def pip_install(_package, _lbt_python_exe_path, _lbt_python_package_path, _packa
     
     if not _package_install_folder_name:
         # -- Drop any extras (ie: "PHX[all]" is installed as "PHX"): pip leaves them out of the dist-info name.
-        _package_install_folder_name = package_name.split("[")[0].replace("-", "_")
+        _package_install_folder_name = package_name.split("[")[0].strip().replace("-", "_")
 
     print '- '*50 
     print 'Installing Python package: "{}" (v{}) to: {}'.format(package_name, package_version, _lbt_python_package_path) 

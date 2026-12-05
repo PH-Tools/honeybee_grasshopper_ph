@@ -36,7 +36,7 @@ KNOWN_PACKAGES = {
 }
 
 # The extras of a requirement line, ie: the "[all]" of "PHX[all]>=1.60.0".
-EXTRAS_PATTERN = re.compile(r"^[A-Za-z0-9._-]+(\[[^\]]*\])")
+EXTRAS_PATTERN = re.compile(r"^[A-Za-z0-9._-]+\s*(\[[^\]]*\])")
 
 
 def update_requirements_text(text, updates):

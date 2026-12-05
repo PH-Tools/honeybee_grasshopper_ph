@@ -78,7 +78,7 @@ def main():
                 continue
             # Match package name (case-insensitive), any extras ("PHX[all]"), then a version specifier
             pattern = re.compile(
-                r"^" + re.escape(pypi_name) + r"(\[[^\]]*\])?\s*([><=!~]+)",
+                r"^" + re.escape(pypi_name) + r"\s*(\[[^\]]*\])?\s*([><=!~]+)",
                 re.IGNORECASE,
             )
             match = pattern.match(stripped)
