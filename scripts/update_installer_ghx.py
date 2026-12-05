@@ -35,6 +35,9 @@ KNOWN_PACKAGES = {
     "plotly": "plotly",
 }
 
+# The extras of a requirement line, ie: the "[all]" of "PHX[all]>=1.60.0".
+EXTRAS_PATTERN = re.compile(r"^[A-Za-z0-9._-]+(\[[^\]]*\])")
+
 
 def update_requirements_text(text, updates):
     # type: (str, dict[str, str]) -> str
@@ -62,7 +65,9 @@ def update_requirements_text(text, updates):
         updated = False
         for flag_name, pypi_name in KNOWN_PACKAGES.items():
             if flag_name in updates and normalized.lower().startswith(pypi_name.lower()):
-                new_lines.append("{}&gt;={}".format(pypi_name, updates[flag_name]))
+                # Keep any extras ("PHX[all]"): they decide which optional libraries pip installs.
+                extras = EXTRAS_PATTERN.match(normalized)
+                new_lines.append("{}{}&gt;={}".format(pypi_name, extras.group(1) if extras else "", updates[flag_name]))
                 found.add(flag_name)
                 updated = True
                 break
