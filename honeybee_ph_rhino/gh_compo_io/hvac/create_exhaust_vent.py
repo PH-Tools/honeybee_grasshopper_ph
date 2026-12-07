@@ -39,14 +39,20 @@ class GHCompo_CreateExhaustVent(object):
     ]
 
     flow_rate_m3s = ghio_validators.UnitM3_S("flow_rate_m3s", default=0.0)
+    quantity = ghio_validators.IntegerPositiveValueOrZero("quantity", default=1)
 
-    def __init__(self, _IGH, _name, _type, _flow_rate_m3s, _annual_runtime_minutes):
-        # type: (gh_io.IGH, str, str, str, float) -> None
+    def __init__(self, _IGH, _name, _type, _flow_rate_m3s, _annual_runtime_minutes, _quantity=None):
+        # type: (gh_io.IGH, str, str, str, float, Optional[int]) -> None
         self.IGH = _IGH
         self.name = _name
         self.system_type = _type
         self.flow_rate_m3s = _flow_rate_m3s
         self.annual_runtime_minutes = _annual_runtime_minutes or 0.0
+        # -- Keyword with a default so a component saved before the '_quantity' input still runs.
+        # -- The validator truncates, so refuse a fractional count rather than round 0.9 down to none.
+        if isinstance(_quantity, float) and not _quantity.is_integer():
+            raise ValueError("Error: input for '_quantity' must be a whole number, got {}.".format(_quantity))
+        self.quantity = _quantity
 
     @property
     def system_type(self):
@@ -78,6 +84,7 @@ class GHCompo_CreateExhaustVent(object):
         vent_device_ = device_class()
         vent_device_.display_name = self.name
         vent_device_.annual_runtime_minutes = self.annual_runtime_minutes
+        vent_device_.quantity = self.quantity
         try:
             vent_device_.exhaust_flow_rate_m3s = float(self.flow_rate_m3s)
         except Exception as e:

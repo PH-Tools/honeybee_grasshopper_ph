@@ -30,7 +30,7 @@ any components to the HB-Energy model. If you need to model mechancial equipment
 / OpenStudio simulation then you must also use the Honeybee-Energy / IronBug components to setup
 those devices separate from the inputs defined on the component here.
 -
-EM April 21, 2024
+EM December 7, 2026
     Args:
         _name: (str) Name for the new HBPH Exhaust Ventilator
         
@@ -39,11 +39,18 @@ EM April 21, 2024
 "2-Kitchen Hood"
 "3-User Defined"
                
-        _flow_rate_m3s: (float) The total m3/s of airflow from the exhaust 
+        _flow_rate_m3s: (float) The m3/s of airflow from one exhaust 
             ventilation device.
             
         _annual_runtime_minutes: (float) Optional. If device type is 'User Defined'
-            input the annual runtime (minutes).
+            input the annual runtime (minutes) of one device.
+        
+        _quantity: (int) Optional. The number of identical devices. Default: 1.
+            For 'User Defined' devices the WUFI / METr export writes the flow of
+            all of them (flow x quantity) at the runtime of one. For 'Dryer' and
+            'Kitchen Hood' the export writes the flow of one device: WUFI takes
+            their exhaust from its usage pattern (Phius 2024 Guidebook 1.4.4.10).
+            A quantity of 0 leaves the device out of the export.
         
     Returns:
         exhaust_vent_device_: An HBPH Exhaust Ventilator object which can be 
@@ -88,7 +95,7 @@ IGH = gh_io.IGH( ghdoc, ghenv, sc, rh, rs, ghc, gh )
 
 # -------------------------------------------------------------------------------------
 gh_compo_interface = gh_compo_io.GHCompo_CreateExhaustVent(
-        IGH, _name, _type, _flow_rate_m3s, _annual_runtime_minutes)
+        IGH, _name, _type, _flow_rate_m3s, _annual_runtime_minutes, _quantity)
 exhaust_vent_device_ = gh_compo_interface.run()
 
 # -------------------------------------------------------------------------------------
