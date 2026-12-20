@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
-"""Contract and regression tests for ``GHCompo_BuildingSegment`` (#109)."""
+"""Contract and regression tests for ``GHCompo_BuildingSegment`` (#109, #111)."""
 
 from __future__ import annotations
 
+import pytest
 from honeybee.room import Room
 from honeybee_energy_ph.construction.thermal_bridge import PhThermalBridge
 from honeybee_ph import phi, phius
@@ -158,3 +159,181 @@ def test_building_segment_tolerates_new_upstream_attributes(fake_igh, monkeypatc
 
     assert seg_out.display_name == "Future_Proof"
     assert seg_out.future_upstream_attr == "upstream-default"
+
+
+def test_building_segment_legacy_16_and_17_arg_calls_default_is_certified_true(fake_igh) -> None:
+    """Saved .gh calls omitting _is_certified (16 or 17 positional args) default is_certified to True (#111)."""
+    hb_room = Room.from_box("Legacy_Cert_Room", 4.0, 4.0, 3.0)
+
+    compo_16 = GHCompo_BuildingSegment(
+        fake_igh,
+        "Legacy_16",
+        1,
+        1,
+        None,
+        [],
+        [],
+        None,
+        None,
+        "20C",
+        "25C",
+        "20C",
+        [hb_room],
+        False,
+        None,
+        "1",
+    )
+    _, seg_16 = compo_16.run()
+    assert seg_16.is_certified is True
+    assert seg_16.set_points.mechanical_cooling is False
+
+    compo_17 = GHCompo_BuildingSegment(
+        fake_igh,
+        "Legacy_17",
+        1,
+        1,
+        None,
+        [],
+        [],
+        None,
+        None,
+        "20C",
+        "25C",
+        "20C",
+        [hb_room],
+        False,
+        None,
+        "1",
+        True,
+    )
+    _, seg_17 = compo_17.run()
+    assert seg_17.is_certified is True
+    assert seg_17.set_points.mechanical_cooling is True
+
+
+def test_building_segment_is_certified_none_resolves_to_true(fake_igh) -> None:
+    """Explicit None (blank Grasshopper input) resolves is_certified to True and round-trips (#111)."""
+    hb_room = Room.from_box("Blank_Cert_Room", 4.0, 4.0, 3.0)
+    compo = GHCompo_BuildingSegment(
+        fake_igh,
+        "Blank_Cert_Seg",
+        1,
+        1,
+        None,
+        [],
+        [],
+        None,
+        None,
+        "20C",
+        "25C",
+        "20C",
+        [hb_room],
+        False,
+        None,
+        "1",
+        False,
+        None,
+    )
+    rooms_out, seg_out = compo.run()
+
+    assert seg_out.is_certified is True
+    assert rooms_out[0].properties.ph.ph_bldg_segment.is_certified is True
+    assert seg_out.to_dict()["is_certified"] is True
+    assert BldgSegment.from_dict(seg_out.to_dict()).is_certified is True
+
+
+def test_building_segment_is_certified_false_and_hbjson_round_trip(fake_igh) -> None:
+    """Explicit False marks a non-certified neighboring Segment and survives HBJSON round-trip (#111)."""
+    hb_room = Room.from_box("Neighbor_Podium", 6.0, 5.0, 3.0)
+    compo = GHCompo_BuildingSegment(
+        fake_igh,
+        "Adjacent_Podium",
+        2,
+        1,
+        None,
+        [],
+        [],
+        None,
+        None,
+        "20C",
+        "25C",
+        "20C",
+        [hb_room],
+        False,
+        None,
+        "1",
+        False,
+        False,
+    )
+    rooms_out, seg_out = compo.run()
+
+    assert len(rooms_out) == 1
+    assert seg_out.is_certified is False
+    assert rooms_out[0].properties.ph.ph_bldg_segment.is_certified is False
+    d = seg_out.to_dict()
+    assert d["is_certified"] is False
+    assert BldgSegment.from_dict(d).is_certified is False
+
+
+@pytest.mark.parametrize(
+    ("raw_input", "expected"),
+    [
+        ("false", False),
+        ("no", False),
+        ("0", False),
+        (0, False),
+        ("true", True),
+        ("yes", True),
+        ("1", True),
+        (1, True),
+    ],
+)
+def test_building_segment_is_certified_coerces_bool_inputs(fake_igh, raw_input, expected: bool) -> None:
+    """Boolean descriptor normalizes string and numeric inputs consistently with mechanical_cooling (#111)."""
+    compo = GHCompo_BuildingSegment(
+        fake_igh,
+        "Coerced_Seg",
+        1,
+        1,
+        None,
+        [],
+        [],
+        None,
+        None,
+        "20C",
+        "25C",
+        "20C",
+        [],
+        False,
+        None,
+        "1",
+        False,
+        raw_input,
+    )
+    _, seg_out = compo.run()
+    assert seg_out.is_certified is expected
+
+
+def test_building_segment_is_certified_rejects_invalid_value(fake_igh) -> None:
+    """Non-boolean strings raise ValueError via ghio_validators.Boolean (#111)."""
+    with pytest.raises(ValueError, match="is_certified"):
+        GHCompo_BuildingSegment(
+            fake_igh,
+            "Invalid_Cert_Seg",
+            1,
+            1,
+            None,
+            [],
+            [],
+            None,
+            None,
+            "20C",
+            "25C",
+            "20C",
+            [],
+            False,
+            None,
+            "1",
+            False,
+            "maybe",
+        )
