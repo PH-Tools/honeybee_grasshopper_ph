@@ -208,20 +208,23 @@ class GHCompo_BuildingSegment(object):
 
     def _create_bldg_segment(self):
         # type: () -> BldgSegment
-        """Returns a new HBPH BldgSegment object with attribute value set."""
+        """Returns a new HBPH BldgSegment object with attribute values set."""
 
         obj = BldgSegment()
-        ignore = [
-            "_identifier",
-            "user_data",
-        ]
-        for attr_name in vars(obj).keys():
-            if attr_name in ignore:
-                continue
-            setattr(obj, attr_name, getattr(self, attr_name))
-
-        # override...
+        obj.display_name = self._display_name
+        obj.num_floor_levels = self.num_floor_levels
+        obj.num_dwelling_units = self.num_dwelling_units
+        obj.site = self.site
+        obj.source_energy_factors = self.source_energy_factors
+        obj.co2e_factors = self.co2e_factors
+        obj.phius_certification = self.phius_certification
+        obj.phi_certification = self.phi_certification
         obj.set_points = self._create_hbph_set_points()
+        obj.mech_room_temp = self.mech_room_temp
+        obj.non_combustible_materials = self.non_combustible_materials
+        obj.thermal_bridges = self.thermal_bridges
+        obj.wind_exposure_type = self.wind_exposure_type
+        obj.summer_ventilation = self.summer_ventilation
 
         return obj
 
