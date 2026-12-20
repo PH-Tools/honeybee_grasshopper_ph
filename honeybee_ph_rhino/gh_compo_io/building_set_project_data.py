@@ -135,9 +135,9 @@ class GHCompo_SetProjectData(object):
         if isinstance(_value, bool):
             return _value
         if isinstance(_value, (int, float)):
-            if isinstance(_value, float) and (math.isnan(_value) or math.isinf(_value)):
-                raise ValueError("Error: input for 'owner_is_client' must be a boolean value.")
-            return bool(_value)
+            if _value in (0, 1):
+                return bool(_value)
+            raise ValueError("Error: input for 'owner_is_client' must be a boolean value.")
         if isinstance(_value, _STR_TYPES):
             cleaned = _value.strip().lower()
             if cleaned in ("true", "yes", "y", "on", "1"):

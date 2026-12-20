@@ -206,6 +206,8 @@ def test_set_project_data_coerces_year_constructed(fake_igh, raw_year, expected_
         (False, False),
         (1, True),
         (0, False),
+        (1.0, True),
+        (0.0, False),
         ("true", True),
         ("YES", True),
         ("y", True),
@@ -240,13 +242,53 @@ def test_set_project_data_rejects_invalid_year_constructed(fake_igh, bad_year) -
 
 @pytest.mark.parametrize(
     "bad_flag",
-    ["maybe", "", float("nan"), float("inf")],
+    [-1, 2, 0.5, 1.5, "maybe", "", float("nan"), float("inf")],
 )
 def test_set_project_data_rejects_invalid_owner_is_client(fake_igh, bad_flag) -> None:
     """Unrecognized boolean values raise ValueError (#108)."""
     hb_model = _make_model_with_team()
     with pytest.raises(ValueError, match="owner_is_client"):
         GHCompo_SetProjectData(fake_igh, None, None, None, None, hb_model, None, None, bad_flag)
+
+
+@pytest.mark.parametrize(
+    ("role_name", "arg_index"),
+    [
+        ("customer", 0),
+        ("building", 1),
+        ("owner", 2),
+        ("designer", 3),
+    ],
+)
+def test_set_project_data_replaces_each_member_role_independently(fake_igh, role_name: str, arg_index: int) -> None:
+    """Replacing any single ProjectTeamMember role updates only that role, isolates it, and round-trips (#108)."""
+    hb_model = _make_model_with_team()
+    expected_existing = {
+        "customer": "Alice Client",
+        "building": "Site A",
+        "owner": "Bob Owner",
+        "designer": "Carol Architect",
+    }
+    replacement = ProjectTeamMember("Replaced " + role_name, "99 Test Way", "Brooklyn", "11201")
+    role_args = [None, None, None, None]
+    role_args[arg_index] = replacement
+
+    compo = GHCompo_SetProjectData(fake_igh, role_args[0], role_args[1], role_args[2], role_args[3], hb_model)
+    model_out = compo.run()
+    assert model_out is not None
+
+    team_out = model_out.properties.ph.team
+    assert getattr(team_out, role_name).name == "Replaced " + role_name
+    assert getattr(team_out, role_name) is not replacement
+    for other_role, other_name in expected_existing.items():
+        if other_role != role_name:
+            assert getattr(team_out, other_role).name == other_name
+
+    restored_team = Model.from_dict(model_out.to_dict()).properties.ph.team
+    assert getattr(restored_team, role_name).name == "Replaced " + role_name
+    for other_role, other_name in expected_existing.items():
+        if other_role != role_name:
+            assert getattr(restored_team, other_role).name == other_name
 
 
 def test_set_project_data_does_not_mutate_input_model_or_members(fake_igh) -> None:
@@ -267,6 +309,8 @@ def test_set_project_data_does_not_mutate_input_model_or_members(fake_igh) -> No
     )
     model_out = compo.run()
     assert model_out is not None
+    assert model_out.properties.ph.team.owner.name == "New Owner"
+    assert model_out.properties.ph.team.owner is not supplied_owner
 
     # Original model is untouched
     assert hb_model.properties.ph.team.project_name == "Existing Passive House"
