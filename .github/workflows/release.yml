@@ -68,6 +68,23 @@ jobs:
           "
 
       # ---------------------------------------------------------------
+      # Verify worker tests against the fetched PyPI versions before
+      # bumping, committing, or publishing a release.
+      # ---------------------------------------------------------------
+      - name: Verify worker tests against fetched PyPI versions
+        run: |
+          pip install \
+            -r requirements.txt \
+            "honeybee-ph==${{ steps.versions.outputs.honeybee_ph }}" \
+            "PHX[all]==${{ steps.versions.outputs.PHX }}" \
+            "PH-units==${{ steps.versions.outputs.PH_units }}" \
+            "honeybee-ref==${{ steps.versions.outputs.honeybee_ref }}" \
+            honeybee-radiance \
+            "git+https://github.com/PH-Tools/PH_GH_Component_IO.git" \
+            pytest
+          PYTHONDONTWRITEBYTECODE=1 python -m pytest -p no:cacheprovider tests/
+
+      # ---------------------------------------------------------------
       # Update requirements.txt
       # ---------------------------------------------------------------
       - name: Update requirements.txt

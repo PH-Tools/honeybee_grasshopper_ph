@@ -24,7 +24,7 @@ Passive House consultants modeling in Rhino/Grasshopper. They install the `.ghus
 ## 4. Non-goals
 
 - **No data model or business logic.** Those live upstream in `honeybee_ph` (model), `PHX` (serialization/export), `PH_units` (units), `honeybee_ref` (doc tracking). A component worker should call into those, not reimplement them. If logic needs to change, it usually changes upstream.
-- **No tests here.** The worker test suite lives in `honeybee_ph`.
+- **No Rhino geometry kernel tests here.** `tests/` runs CPython worker smoke/contract tests and IronPython 2.7 / reflection AST guards against real upstream `honeybee_ph` / `PHX`; RhinoCommon geometry and `.ghuser` canvas behavior still require Rhino/Grasshopper.
 - **No export code.** PHPP/WUFI writing is PHX.
 
 ## 5. Success criteria

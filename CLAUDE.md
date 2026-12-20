@@ -26,7 +26,7 @@ Full context index: `context/README.md`.
 3. **`src/*.py` is a scrape, never a source.** The GHPython components in Grasshopper are the source of truth; `src/__HBPH__Util_Update_GHCompos.py` overwrites every `src/*.py` from them. Never edit, format, or revert `src/`; commit whatever the scrape produces. A change to a component's own script is delivered as paste-ready code for Ed to put into the component, followed by the `.ghuser` export and the scrape. See `context/ARCHITECTURE.md`.
 4. **Do not hand-edit versions.** `RELEASE_VERSION`, `requirements.txt` pins, and `hbph_installer.ghx` are auto-updated by the release orchestrator (`.github/workflows/release.yml`). Pushing to `main` does not release.
 5. **`docs/` is a generated Hugo site** (deployed by `.github/workflows/hugo.yml`) — do not hand-edit or index it.
-6. **Tests live upstream.** There are no tests in this repo; the worker suite is in `honeybee_ph`.
+6. **Run the worker smoke tests.** `tests/` exercises real `honeybee_ph_rhino` workers against real upstream `honeybee_ph` / `PHX` packages (stubbing only the Rhino/.NET boundary in `tests/conftest.py`) and enforces IronPython 2.7 + reflection AST guards. Run `.venv/bin/python -m pytest tests/`; CI and the release workflow enforce it. Geometry/canvas changes still require Rhino/Grasshopper verification.
 
 ## Related repos (all under `~/Dropbox/bldgtyp-00/00_PH_Tools/`)
 

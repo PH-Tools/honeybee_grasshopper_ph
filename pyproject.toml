@@ -13,6 +13,11 @@ filename = "honeybee_ph_rhino/_component_info_.py"
 search = 'RELEASE_VERSION = "Honeybee-PH v{current_version}"'
 replace = 'RELEASE_VERSION = "Honeybee-PH v{new_version}"'
 
+# -- Testing -----------------------------------------------------------------------
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
 # -- Code Quality ------------------------------------------------------------------
 [tool.black]
 line-length = 120
