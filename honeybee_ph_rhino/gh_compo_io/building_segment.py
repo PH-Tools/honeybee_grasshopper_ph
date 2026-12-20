@@ -4,7 +4,7 @@
 """GHCompo Interface: HBPH - Bldg Segment."""
 
 try:
-    from typing import Any, List, Tuple
+    from typing import Any, List, Optional, Tuple
 except ImportError:
     pass  # IronPython 2.7
 
@@ -77,6 +77,7 @@ class GHCompo_BuildingSegment(object):
     phius_certification = ghio_validators.NotNone("phius_certification")
     phi_certification = ghio_validators.NotNone("phi_certification")
     mech_room_temp = ghio_validators.UnitDegreeC("mech_room_temp", default=20.0)
+    is_certified = ghio_validators.Boolean("is_certified", default=True)
 
     def __init__(
         self,
@@ -97,10 +98,11 @@ class GHCompo_BuildingSegment(object):
         _summer_ventilation_=None,
         _wind_exposure_type="1",
         _mechanical_cooling=False,
+        _is_certified=True,
         *args,
         **kwargs
     ):
-        # type: (gh_io.IGH, str, int, int, site.Site, List, List, phius.PhiusCertification, phi.PhiCertification, str, str, str, List[room.Room], bool, str | None | SummerVentilation, str, bool, *Any, **Any) -> None
+        # type: (gh_io.IGH, str, int, int, site.Site, List, List, phius.PhiusCertification, phi.PhiCertification, str, str, str, List[room.Room], bool, str | None | SummerVentilation, str, bool, Optional[bool], *Any, **Any) -> None
         self.IGH = _IGH
         self._display_name = _segment_name or "_unnamed_bldg_segment_"
         self.num_floor_levels = _num_floor_levels
@@ -113,6 +115,7 @@ class GHCompo_BuildingSegment(object):
         self.mech_room_temp = _mech_room_temp
         self.thermal_bridges = {}
         self.non_combustible_materials = _non_combustible_materials or False
+        self.is_certified = _is_certified
         self._create_tb_dict()
 
         # --------------------------------------------------------------------------------------------------------------
@@ -225,6 +228,7 @@ class GHCompo_BuildingSegment(object):
         obj.thermal_bridges = self.thermal_bridges
         obj.wind_exposure_type = self.wind_exposure_type
         obj.summer_ventilation = self.summer_ventilation
+        obj.is_certified = self.is_certified
 
         return obj
 
