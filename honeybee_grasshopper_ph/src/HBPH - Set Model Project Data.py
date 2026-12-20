@@ -20,19 +20,28 @@
 # @license GPL-3.0+ <http://spdx.org/licenses/GPL-3.0+>
 #
 """
-
+Set project-level team contact and metadata on a Honeybee-PH Model. Any inputs left
+unconnected preserve the existing values already stored on the Model's ProjectTeam.
 -
-EM May 25, 2023
+EM Dec 20, 2026
 
     Args:
-        _customer:
-        _building:
-        _owner:
-        _designer:
-        _model:
+        _customer: (Optional[ProjectTeamMember]) Customer / client contact info.
+        _building: (Optional[ProjectTeamMember]) Building contact / address info.
+        _owner: (Optional[ProjectTeamMember]) Building owner contact info.
+        _designer: (Optional[ProjectTeamMember]) Project designer / architect info.
+        _model: (Model) The Honeybee Model to update.
+        project_name_: (Optional[str]) Project name exported to METr (pN). Leave blank
+            to keep any existing project name on the model; pass an empty string to clear.
+        year_constructed_: (Optional[int]) Year of construction exported to WUFI-Passive
+            (Year_Construction) and METr (bYCon). Use 0 when unknown; leave blank to keep
+            any existing value on the model.
+        owner_is_client_: (Optional[bool]) Set True if the owner is also the client;
+            exported to WUFI-Passive (OwnerIsClient) and METr (oIsC). Leave blank to keep
+            any existing value on the model.
             
     Returns:
-        model_: 
+        model_: The updated Honeybee Model with project data applied.
 """
 
 import scriptcontext as sc
@@ -73,6 +82,9 @@ gh_compo_interface = gh_compo_io.GHCompo_SetProjectData(
         _owner,
         _designer,
         _model,
+        project_name_,
+        year_constructed_,
+        owner_is_client_,
     )
 model_ = gh_compo_interface.run()
     
