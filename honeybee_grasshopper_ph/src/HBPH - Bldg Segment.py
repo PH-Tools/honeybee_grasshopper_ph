@@ -33,7 +33,7 @@ model. Only Honeybee Faces with boundary conditions of "Outdoors", "Ground" and
 -
 Use this before passing the honeybee-rooms on to the 'HB Model' component.
 -
-EM Sept 12, 2026
+EM Dec 20, 2026
     Args:
         segment_name_: Name for the building-segment
                
@@ -83,6 +83,14 @@ EM Sept 12, 2026
             
         _summer_ventilation_: (SummerVentilation) Optional settings for Summer Ventilation 
             due to windows, dedicated extract fans, and HRV/ERV.
+
+        is_certified_: (bool) Optional. Default=True. Set True if this Building Segment is in
+            Passive House certification scope (exports as a WUFI/METr Case or PHX Variant). Set
+            False for a modeled conditioned non-certified neighboring building or podium so it
+            contributes only shading and a same-conditions (-3) shared-wall boundary without
+            creating a certified Case/Variant. (For unconditioned/semi-conditioned adjacent
+            spaces such as garages, attics, or crawlspaces, use 'HBPH - PH Additional Zone'
+            with a temperature reduction factor instead.)
     
     Returns:
         hb_rooms_: The honeyee-Rooms with building-segment information added.
@@ -144,6 +152,7 @@ gh_compo_interface = gh_compo_io.GHCompo_BuildingSegment(
         _summer_ventilation_,
         _exposure_type_,
         mechanical_cooling_,
+        is_certified_,
 )
 hb_rooms_, hbph_segment = gh_compo_interface.run()
 
