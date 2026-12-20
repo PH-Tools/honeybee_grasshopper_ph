@@ -22,7 +22,7 @@ wrapping pattern already used by the existing workers.
 
 ## 2. Route Rhino/GH calls through `gh_io.IGH`
 
-Workers must not import Rhino/Grasshopper APIs directly. Everything goes through the `IGH` interface object so workers stay testable (the tests, in `honeybee_ph`, mock `IGH`).
+Workers must not import Rhino/Grasshopper APIs directly. Everything goes through the `IGH` interface object so workers stay testable (`tests/conftest.py` stubs the Rhino/.NET boundary and supplies `FakeIGH`).
 
 ## 3. The component contract
 

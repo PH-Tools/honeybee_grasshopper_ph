@@ -1,4 +1,5 @@
-# -- Code formatters. Pinned so every contributor and CI format identically.
-# -- Enforced by the 'Lint' job in .github/workflows/ci.yml
+# -- Code formatters and test runner. Pinned formatters keep CI and local runs identical.
+# -- Enforced by .github/workflows/ci.yml
 black==26.5.1
 isort==8.0.1
+pytest>=8,<10

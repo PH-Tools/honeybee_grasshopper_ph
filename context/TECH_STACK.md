@@ -14,7 +14,7 @@ STATUS: CANONICAL
 
 This repo has no model logic of its own — it calls into upstream PyPI libraries, **pinned in `requirements.txt`**:
 
-- `honeybee_ph` — the PH data model (and the test suite for the workers here).
+- `honeybee_ph` — the PH data model.
 - `PHX` — PHPP/WUFI serialization and export. Required as **`PHX[all]`**, in `requirements.txt` and in the installer's `requirements` panel: from PHX 1.60 the Excel libraries (`xlwings`, `openpyxl`) arrive only through a PHX extra, and "Write to PHPP" needs `xlwings`. The installer drops the `[...]` when it looks for the installed `dist-info` folder, and both release scripts keep it when they rewrite the pin.
 - `PH_units` — unit conversion.
 - `honeybee_ref` — document/reference tracking.
@@ -31,7 +31,9 @@ Type stubs for the Rhino/GH APIs live in `stubs/` (see `stubs/ADDING_MORE_STUBS.
 
 ## Testing
 
-- **No tests in this repo.** The worker suite lives in `honeybee_ph`. Lint/format only (black + ruff, line-length 120).
+- **Worker smoke & contract tests live in `tests/`.** `tests/conftest.py` stubs only the Rhino/.NET boundary (`System`, `GhPython`, `Grasshopper`, `Rhino`, `ladybug_rhino`) while importing the real `honeybee_ph`, `honeybee`, `PHX`, `ph_units`, and `ph_gh_component_io` packages. `tests/test_static_guards.py` enforces IronPython 2.7 syntax compatibility and bans unsafe `vars()`/`dir()` reflection on upstream objects.
+- Run locally with `.venv/bin/python -m pytest tests/`. Enforced by `.github/workflows/ci.yml` (`lint` + `test`) and `.github/workflows/release.yml` (against the fetched PyPI versions before tagging/publishing).
+- Formatting: `black` + `isort` (line-length 120; `honeybee_grasshopper_ph/` excluded). Geometry and `.ghuser` canvas behavior still require verification inside Rhino/Grasshopper.
 
 ## Versioning & release (orchestrated — do not hand-edit)
 
