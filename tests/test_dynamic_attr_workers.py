@@ -32,14 +32,17 @@ def test_create_foundations_tolerates_new_upstream_attr(fake_igh, monkeypatch) -
     compo = GHCompo_CreateFoundations(
         fake_igh,
         "3",
-        {"_display_name": "Slab_1", "slab_exposed_perimeter_m": 40.0},
+        {"_display_name": "Slab_1", "floor_slab_exposed_perimeter_m": 40.0},
     )
     fnd = compo.run()
 
     assert isinstance(fnd, foundations.PhSlabOnGrade)
     assert fnd.display_name == "Slab_1"
+    assert fnd.floor_slab_exposed_perimeter_m == 40.0
     assert fnd.future_foundation_attr == "default"
-    assert foundations.PhSlabOnGrade.from_dict(fnd.to_dict()).display_name == "Slab_1"
+    restored = foundations.PhSlabOnGrade.from_dict(fnd.to_dict())
+    assert restored.display_name == "Slab_1"
+    assert restored.floor_slab_exposed_perimeter_m == 40.0
 
 
 def test_create_space_conditioning_sys_tolerates_new_upstream_attr(fake_igh, monkeypatch) -> None:
@@ -55,12 +58,13 @@ def test_create_space_conditioning_sys_tolerates_new_upstream_attr(fake_igh, mon
     compo = GHCompo_CreateSpaceConditioningSystem(
         fake_igh,
         "1",
-        {"_display_name": "Baseboard_1", "_percent_coverage": 1.0},
+        {"_display_name": "Baseboard_1", "_percent_bldg_heating_covered": 0.65},
     )
     sys_obj = compo.run()
 
     assert isinstance(sys_obj, heating.PhHeatingDirectElectric)
     assert sys_obj.display_name == "Baseboard_1"
+    assert sys_obj.percent_coverage == 0.65
     assert sys_obj.future_hvac_attr == 42
 
 
@@ -156,4 +160,7 @@ def test_phius_and_phi_certification_workers_round_trip(fake_igh) -> None:
     seg = BldgSegment()
     seg.phius_certification = phius_cert
     seg.phi_certification = phi_cert
-    assert BldgSegment.from_dict(seg.to_dict()).display_name == seg.display_name
+    restored_seg = BldgSegment.from_dict(seg.to_dict())
+    assert restored_seg.display_name == seg.display_name
+    assert restored_seg.phius_certification.to_dict() == phius_cert.to_dict()
+    assert restored_seg.phi_certification.to_dict() == phi_cert.to_dict()

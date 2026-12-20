@@ -30,4 +30,4 @@ Full context index: `context/README.md`.
 
 ## Related repos (all under `~/Dropbox/bldgtyp-00/00_PH_Tools/`)
 
-`honeybee_ph` (data model + the tests) · `PHX` (PHPP/WUFI serialization) · `PH_units` (unit conversion) · `honeybee_ref` (document tracking). Logic changes often belong upstream, not here.
+`honeybee_ph` (data model) · `PHX` (PHPP/WUFI serialization) · `PH_units` (unit conversion) · `honeybee_ref` (document tracking). Logic changes often belong upstream, not here.
