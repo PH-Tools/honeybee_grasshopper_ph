@@ -191,10 +191,11 @@ def is_blank(_input):
 
 def boiler_fuel(_system_class, _input):
     # type: (type, Any) -> str
-    """Return the Honeybee-PH fuel name for a boiler's 'fuel' input: an option ("2-Oil", 2) or a fuel name ("OIL")."""
+    """Return the Honeybee-PH fuel name for a boiler's 'fuel' input: an option ("2-Oil", 2) or a fuel name ("oil")."""
     options = _BOILER_FUELS[_system_class]
-    if str(_input) in options.values():
-        return str(_input)
+    name = str(_input).strip().upper().replace("-", "_").replace(" ", "_")
+    if name in options.values():
+        return name
     try:
         return options[input_tools.input_to_int(_input)]
     except Exception:

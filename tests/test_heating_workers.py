@@ -64,7 +64,8 @@ def test_two_components_or_iterations_make_two_systems_heat_pumps_included(fake_
 
 
 @pytest.mark.parametrize(
-    "typed, stored", [(0, 0.0), (0.0, 0.0), ("0", 0.0), (0.6, 0.6), (60, 0.6), (None, 1.0), ("", 1.0)]
+    "typed, stored",
+    [(0, 0.0), (0.0, 0.0), ("0", 0.0), (0.6, 0.6), (60, 0.6), (sum([0.05] * 20), 1.0), (None, 1.0), ("", 1.0)],
 )
 def test_coverage_keeps_a_typed_zero_and_a_blank_input_takes_the_default(fake_igh, typed, stored):
     assert _create(fake_igh, _percent_bldg_heating_covered=typed).percent_coverage == stored
@@ -89,6 +90,8 @@ def test_a_typed_false_or_zero_replaces_the_types_default(fake_igh):
         ("2", "2-Oil", "OIL"),
         ("2", 2, "OIL"),
         ("2", "OIL", "OIL"),
+        ("2", "1-Natural Gas", "NATURAL_GAS"),
+        ("2", "natural gas", "NATURAL_GAS"),
         ("3", None, "WOOD_LOG"),
         ("3", "3-Logs", "WOOD_LOG"),
         ("3", "4-Pellets", "WOOD_PELLET"),
