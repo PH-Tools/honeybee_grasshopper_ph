@@ -161,7 +161,7 @@ class GHCompo_CreateSHWRecircPipes(object):
                 {
                     "IGH": self.IGH,
                     "_geometry": clean_get(self.geometry, i),
-                    "_name": clean_get(self.name, i, "_unnamed_"),
+                    "_name": clean_get(self.name, i, "_unnamed_") or "_unnamed_",
                     "_diameter_mm": clean_get(self.diameter_mm, i, "25.4 MM"),
                     "_insul_thickness_mm": clean_get(self.insul_thickness_mm, i, "25.4 MM"),
                     "_insul_conductivity": clean_get(self.insul_conductivity, i, "0.04 W/MK"),

@@ -36,9 +36,10 @@ EM April 21, 2024
 
     Args:
         
-        _name_: [str] Text to set the name for the PhHotWaterSystem and to be
-            incorporated into unique system identifier. If the name is not
-            provided, a random name will be assigned.
+        _name_: [str] Text to set the name for the PhHotWaterSystem. Default: 'SHW_System'.
+            The name is not the system's identity: each Create SHW System component (and
+            each of its iterations) makes its own system, with an identifier that stays the
+            same on every recompute. Use a second component for a second installation.
         
         _tank_1_: [PhHvacHotWaterTank] A new Passive House hot-water storage tank to add to the System.
         

@@ -229,3 +229,30 @@ def test_a_tank_keeps_given_zeros(fake_igh):
 
     assert str(tank.tank_type).startswith("0")
     assert (tank.standby_losses, tank.standby_fraction, tank.room_temp) == (0.0, 0.0, 0.0)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# -- Review round 2
+
+
+def test_a_none_pipe_name_is_the_same_on_every_recompute(fake_igh):
+    build = lambda: GHCompo_CreateSHWFixturePipes(fake_igh, [None], [], [], [_line()], []).run()[0]
+
+    assert build().to_dict() == build().to_dict()
+
+
+def test_returned_pipes_never_alias_their_input_fixtures(fake_igh):
+    fixtures = _fixtures(fake_igh, 1)
+    (branch,) = _branches(fake_igh, fixtures)
+    (trunk,) = _trunks(fake_igh, fixtures)
+
+    branch.fixtures[0].display_name = "edited"
+    trunk.branches[0].fixtures[0].display_name = "edited too"
+
+    assert fixtures[0].display_name == "_unnamed_fixture_"
+
+
+def test_a_tank_keeps_a_given_zero_quantity_and_volume(fake_igh):
+    tank = GHCompo_CreateSHWTank(None, "T", 0, None, None, 0.0, None, None, None, None, fake_igh).run()
+
+    assert (tank.quantity, tank.storage_capacity) == (0, 0.0)

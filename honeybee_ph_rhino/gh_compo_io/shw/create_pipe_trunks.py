@@ -147,11 +147,11 @@ class _TrunkPipeBuilder(object):
                     new_branch.identifier = pipe_identifier(self.IGH, "trunk:{}:branch".format(self.index))
                     name_pipe_element(new_branch.pipe_element, self.IGH, "trunk:{}:branch:element".format(self.index))
                     new_branch.display_name = self.display_name
-                    new_branch.add_fixture(hbph_fixture)
+                    new_branch.add_fixture(hbph_fixture.duplicate())  # -- Owned: edits never reach the input
                     hbph_obj.add_branch(new_branch)
                 else:
                     # -- Host the fixture on the existing branch
-                    hbph_obj.branches[0].add_fixture(hbph_fixture)
+                    hbph_obj.branches[0].add_fixture(hbph_fixture.duplicate())
 
         name_pipe_element(hbph_obj.pipe_element, self.IGH, "trunk:{}:element".format(self.index))
         return hbph_obj
@@ -193,7 +193,7 @@ class GHCompo_CreateSHWTrunkPipes(object):
                     "IGH": self.IGH,
                     "dhw_branches": self.dhw_branches,
                     "multiplier": clean_get(self.multipliers, i, 1),
-                    "display_name": clean_get(self.display_name, i, "_unnamed_trunk_"),
+                    "display_name": clean_get(self.display_name, i, "_unnamed_trunk_") or "_unnamed_trunk_",
                     "demand_recirculation": clean_get(self.demand_recirculation, i, False),
                     "pipe_material": input_to_int(clean_get(self.pipe_material, i, "2")),
                     "pipe_diameter_mm": clean_get(self.pipe_diameter_mm, i, "12.7 MM"),

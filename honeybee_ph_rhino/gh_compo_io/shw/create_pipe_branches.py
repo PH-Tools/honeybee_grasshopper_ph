@@ -125,7 +125,7 @@ class _BranchPipeBuilder(object):
 
         # -- Add the Fixture piping
         for hbph_fixture in self.dhw_fixtures:
-            hbph_obj.add_fixture(hbph_fixture)
+            hbph_obj.add_fixture(hbph_fixture.duplicate())  # -- Owned: edits never reach the input
 
         return hbph_obj
 
@@ -161,7 +161,7 @@ class GHCompo_CreateSHWBranchPipes(object):
                 {
                     "IGH": self.IGH,
                     "dhw_fixtures": self.dhw_fixtures,
-                    "display_name": clean_get(self.display_name, i, "_unnamed_Branch_"),
+                    "display_name": clean_get(self.display_name, i, "_unnamed_Branch_") or "_unnamed_Branch_",
                     "pipe_material": input_to_int(clean_get(self.pipe_material, i, "2")),
                     "pipe_diameter_mm": clean_get(self.pipe_diameter, i, "12.7 MM"),
                     "geometry": self.geometry[i],

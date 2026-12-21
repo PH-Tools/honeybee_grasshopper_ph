@@ -133,7 +133,7 @@ class GHCompo_CreateSHWFixturePipes(object):
             fixture_data.append(
                 {
                     "IGH": self.IGH,
-                    "display_name": clean_get(self.display_name, i, "_unnamed_fixture_"),
+                    "display_name": clean_get(self.display_name, i, "_unnamed_fixture_") or "_unnamed_fixture_",
                     "pipe_material": input_to_int(clean_get(self.pipe_material, i, "2")),
                     "pipe_diameter_mm": clean_get(self.pipe_diameter_mm, i, "12.7 MM"),
                     "geometry": self.geometry[i],
