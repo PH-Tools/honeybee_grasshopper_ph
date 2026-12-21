@@ -46,11 +46,16 @@ class GHCompo_CreatePVDevice(object):
 
     def check_array_size_units(self):
         # type: () -> None
-        """Warn when the array size was given with units: an area is never turned into a capacity."""
+        """Say how the array size is read; warn when it was given with units (an area is never a capacity)."""
         if self.array_size_input is None:
             return
         _, units = parser.parse_input(str(self.array_size_input))
-        if units:
+        if not units:
+            # -- The input was long labelled an area: say how a bare number is read.
+            self.IGH.remark(
+                "_array_size {} is stored as the array's capacity (kW), not its area.".format(self.array_size)
+            )
+        else:
             self.IGH.warning(
                 "_array_size was given with units ({!r}), so it was converted as an area and {} is stored. "
                 "Honeybee-PH and the exporters read array_size as the array's capacity (kW), not its area: "

@@ -90,7 +90,31 @@ def test_add_renewable_keeps_existing_arrays_and_hot_water(fake_igh):
     model = Model("m", rooms)
     assert sorted(d.display_name for d in model.properties.ph_hvac.renewable_devices) == ["Garage", "Roof"]
     assert [s.number_tap_points for s in model.properties.ph_hvac.hot_water_systems] == [4]
-    assert _arrays(rooms[0]) == [_arrays(rooms[0])[0]] and len(_arrays(rooms[1])) == 2
+    assert [[d.display_name for d in _arrays(r)] for r in rooms] == [["Roof"], sorted(["Garage", "Roof"])]
+
+
+@pytest.mark.parametrize("pv_first", [True, False], ids=["PV then segment", "segment then PV"])
+def test_sparse_arrays_stay_on_their_own_hb_rooms_before_or_after_bldg_segment(fake_igh, pv_first):
+    from honeybee_ph.bldg_segment import BldgSegment
+
+    roof = _pv(fake_igh, 1000, "Roof")
+    fake_igh.solve_key = "document:garage:1"
+    garage = _pv(fake_igh, 600, "Garage")
+    segment = BldgSegment()
+
+    def assign(rooms):
+        a, b, c = rooms
+        return _add(fake_igh, [roof], [a]) + _add(fake_igh, [roof, garage], [b]) + [c]
+
+    def segmented(rooms):
+        for room in rooms:
+            room.properties.ph.ph_bldg_segment = segment
+        return rooms
+
+    rooms = segmented(assign(_rooms(3))) if pv_first else assign(segmented(_rooms(3)))
+    expected = [["Roof"], ["Garage", "Roof"], []]
+    for model in (Model("m", rooms), Model.from_dict(json.loads(json.dumps(Model("m", rooms).to_dict())))):
+        assert [sorted(d.display_name for d in _arrays(r)) for r in model.rooms] == expected
 
 
 def test_adding_the_same_array_again_changes_nothing(fake_igh):
@@ -102,7 +126,7 @@ def test_adding_the_same_array_again_changes_nothing(fake_igh):
 
 def test_a_bare_array_size_is_kept_and_one_given_with_units_is_flagged(fake_igh):
     assert _pv(fake_igh, size=6.5).array_size == 6.5
-    assert fake_igh.warnings == []
+    assert fake_igh.warnings == [] and "capacity (kW), not its area" in fake_igh.remarks[0]
 
     _pv(fake_igh, size="40 m2")
     assert len(fake_igh.warnings) == 1 and "capacity (kW), not its area" in fake_igh.warnings[0]
