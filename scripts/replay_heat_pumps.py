@@ -153,8 +153,6 @@ def replay(doc, folder):
     mode.SetValue(dam, tb.System.Enum.Parse(mode.PropertyType, "Always"))
     tb.solve(doc)
     mode.SetValue(dam, tb.System.Enum.Parse(mode.PropertyType, "Never"))
-    (path,) = Path(folder).glob("*.hbjson")
-    before = path.read_bytes()
 
     def solve_with_errors():
         doc.NewSolution(False)
@@ -163,6 +161,8 @@ def replay(doc, folder):
     recirculation.ExpireSolution(False)  # -- Recomputed with the same inputs: no conflict with the held copy
     assert solve_with_errors() == []
     print("PASS | Data Dam | a held heat pump equals its unchanged recompute")
+    (path,) = Path(folder).glob("*.hbjson")
+    before = path.read_bytes()
     set_inputs(recirculation, {COOLING_COP: "5"})
     errors = solve_with_errors()
     assert any("Two different Heat Pump Systems" in e and "cooling_params" in e for e in errors), errors
