@@ -5,6 +5,7 @@
 
 # Use copy so that specific equipments can overwrite base with their own hints
 from copy import copy
+from uuid import UUID, uuid5
 
 try:
     from typing import Any, Dict, Iterable, List, Optional, Type, Union
@@ -18,12 +19,13 @@ except ImportError:
 
 try:
     from honeybee_ph_rhino import gh_io
+    from honeybee_ph_rhino.gh_compo_io import ghio_validators
     from honeybee_ph_rhino.gh_io import ComponentInput
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph_rhino:\n\t{}".format(e))
 
 try:
-    from honeybee_phhvac import heat_pumps, heating
+    from honeybee_phhvac import fuels, heat_pumps, heating
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_phhvac:\n\t{}".format(e))
 
@@ -36,6 +38,16 @@ try:
     from ph_units import converter, parser
 except ImportError as e:
     raise ImportError("\nFailed to import ph-units:\n\t{}".format(e))
+
+
+# -- Space Conditioning System identifiers derive from this namespace and the component's solve key.
+_SPACE_CONDITIONING_ID_NAMESPACE = UUID("d8a88cc5-af85-4ec7-9879-14c1ddc61558")
+
+# -- The numbered fuel options of each boiler type ('fuel' input)
+_BOILER_FUELS = {
+    heating.PhHeatingFossilBoiler: {1: fuels.NATURAL_GAS, 2: fuels.OIL},
+    heating.PhHeatingWoodBoiler: {3: fuels.WOOD_LOG, 4: fuels.WOOD_PELLET},
+}  # type: Dict[type, Dict[int, str]]
 
 
 # -----------------------------------------------------------------------------
@@ -171,6 +183,28 @@ def get_component_input_by_name(_input_group, _name):
             return v
 
 
+def is_blank(_input):
+    # type: (Any) -> bool
+    """True for an input left empty (None, blank text or an empty list). A typed 0 or False is not blank."""
+    return _input is None or (hasattr(_input, "__len__") and len(_input) == 0)
+
+
+def boiler_fuel(_system_class, _input):
+    # type: (type, Any) -> str
+    """Return the Honeybee-PH fuel name for a boiler's 'fuel' input: an option ("2-Oil", 2) or a fuel name ("OIL")."""
+    options = _BOILER_FUELS[_system_class]
+    if str(_input) in options.values():
+        return str(_input)
+    try:
+        return options[input_tools.input_to_int(_input)]
+    except Exception:
+        raise ValueError(
+            "Error: fuel '{}' is not an option for this boiler. Please only input: {}".format(
+                _input, ", ".join("{}-{}".format(k, options[k]) for k in sorted(options))
+            )
+        )
+
+
 class GHCompo_CreateSpaceConditioningSystem(object):
     system_classes = {
         1: heating.PhHeatingDirectElectric,
@@ -190,11 +224,22 @@ class GHCompo_CreateSpaceConditioningSystem(object):
         "6-heat_pump_monthly",
     ]
 
+    heating_percent_coverage = ghio_validators.FloatPercentage("heating_percent_coverage", default=1.0)
+
     def __init__(self, _IGH, _system_type, _input_dict, *args, **kwargs):
         # type: (gh_io.IGH, int, Dict[str, Any], *Any, **Any) -> None
         self.IGH = _IGH
         self.system_type = _system_type
         self.input_dict = _input_dict
+        # -- These inputs' names start with "_", so they are not found as attributes of the system in run().
+        self.heating_percent_coverage = self._input_or("_percent_bldg_heating_covered", None)
+        self.display_name = self._input_or("_display_name", "__unnamed_system__")
+
+    def _input_or(self, _name, _default):
+        # type: (str, Any) -> Any
+        """Return a component input's value, or the default if it is missing or blank."""
+        value = self.input_dict.get(_name, None)
+        return _default if is_blank(value) else value
 
     @property
     def system_type(self):
@@ -231,28 +276,6 @@ class GHCompo_CreateSpaceConditioningSystem(object):
             user_input.append(val)
         return user_input
 
-    @property
-    def heating_system_percent_coverage(self):
-        # type: () -> float
-        """Get the percent coverage of the heating system.
-
-        Because I used a "_xx" prefix in the name for some reason, I need to pull this out separately.
-        """
-        input_value = self.input_dict.get("_percent_bldg_heating_covered", 1.0)  # type: float | None
-        if input_value is None:
-            return 1.0
-        else:
-            return float(input_value)
-
-    @property
-    def display_name(self):
-        # type: () -> str
-        """Get the percent coverage of the heating system.
-
-        Because I used a "_xx" prefix in the name for some reason, I need to pull this out separately.
-        """
-        return self.input_dict.get("_display_name", "__unnamed_system__")
-
     def run(self):
         # type: () -> Optional[Union[heating.PhHeatingSystem, heat_pumps.PhHeatPumpSystem]]
         """Build the new PH Heating/Cooling System object."""
@@ -273,12 +296,16 @@ class GHCompo_CreateSpaceConditioningSystem(object):
 
         # -- Build the new Heating system
         new_heating_system = heating_system_class()
+        # -- Stable across recomputes, so an unchanged recompute equals a held copy.
+        new_heating_system.identifier = str(uuid5(_SPACE_CONDITIONING_ID_NAMESPACE, self.IGH.component_solve_key()))
         for attr_name in dir(new_heating_system):
             if attr_name.startswith("_"):
                 continue
 
             # -- Pull out the user-input-value for this attribute
             user_input = self.input_dict.get(attr_name, None)
+            if is_blank(user_input):
+                continue
 
             # -- Find the GH-Component's Input Node for the attribute so we can check the unit-conversion (if any)
             gh_compo_input = get_component_input_by_name(self.gh_component_input_group, attr_name)
@@ -288,20 +315,19 @@ class GHCompo_CreateSpaceConditioningSystem(object):
                 target_unit = None
 
             # -- Convert the attribute's user-input-value, if necessary
-            if user_input and target_unit:
+            if target_unit:
                 if isinstance(user_input, (list, tuple, set)):
                     user_input = self.convert_list_of_inputs(user_input, target_unit)
                 else:
                     user_input = self.convert_input(user_input, target_unit)
 
-            # -- Set the attribute value
-            if user_input:
-                setattr(new_heating_system, attr_name, user_input)
+            if attr_name == "fuel" and heating_system_class in _BOILER_FUELS:
+                user_input = boiler_fuel(heating_system_class, user_input)
 
-        # -- Set "_xx" attributes
-        # -- This is needed because I chose to use a "_xx" prefix in the name for some reason
-        # -- and so it would otherwise get excluded...
-        new_heating_system.percent_coverage = self.heating_system_percent_coverage
+            # -- Set the attribute value
+            setattr(new_heating_system, attr_name, user_input)
+
+        new_heating_system.percent_coverage = self.heating_percent_coverage
         new_heating_system.display_name = self.display_name
 
         # -- If its not a heat-pump with cooling, just return it.
