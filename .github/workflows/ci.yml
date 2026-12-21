@@ -2,9 +2,14 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, refactor/shared-collections-v2]
   pull_request:
-    branches: [main]
+    branches: [main, refactor/shared-collections-v2]
+
+# -- Shared collections v2 (PH-Tools/honeybee_ph#199): a run aimed at the integration branch
+# -- tests against the same branch of the sibling repositories, never against PyPI.
+env:
+  INTEGRATION_BRANCH: refactor/shared-collections-v2
 
 jobs:
   lint:
@@ -32,5 +37,8 @@ jobs:
       - name: Install runtime and test dependencies
         run: |
           pip install -r requirements.txt honeybee-radiance "git+https://github.com/PH-Tools/PH_GH_Component_IO.git" pytest
+      - name: Install the integration branch of the sibling repositories
+        if: (github.base_ref || github.ref_name) == env.INTEGRATION_BRANCH
+        run: pip install --no-deps --force-reinstall "honeybee-ph @ git+https://github.com/PH-Tools/honeybee_ph@${{ env.INTEGRATION_BRANCH }}" "PHX @ git+https://github.com/PH-Tools/PHX@${{ env.INTEGRATION_BRANCH }}"
       - name: Run pytest
         run: python -m pytest tests/
