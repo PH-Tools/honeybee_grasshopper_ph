@@ -139,3 +139,22 @@ def test_a_reordered_tree_never_gives_two_groups_one_identifier(fake_igh):
 
     assert held.identifier != fresh.identifier
     assert len(Model("M", held_rooms + fresh_rooms).properties.ph.bldg_segments) == 2
+
+
+def test_regenerated_room_identifiers_keep_the_segment_identifier(fake_igh):
+    """HB Room components make new identifiers on each recompute but keep the names."""
+    first = _rooms(2)
+    again = [Room.from_box(f"R{i}_regenerated", 4, 4, 3, origin=Point3D(5 * i, 0, 0)) for i in range(2)]
+    for old, new in zip(first, again):
+        new.display_name = old.display_name
+    _, held = _solve(fake_igh, first)
+    _, fresh = _solve(fake_igh, again, name="Block, renamed")
+    assert held.identifier == fresh.identifier and not held.has_same_configuration(fresh)
+
+
+def test_non_ascii_room_names_give_a_stable_identifier(fake_igh):
+    rooms = _rooms(1)
+    rooms[0].display_name = "Küche Süd"
+    _, a = _solve(fake_igh, rooms)
+    _, b = _solve(fake_igh, rooms)
+    assert a.identifier == b.identifier

@@ -3,6 +3,7 @@
 
 """GHCompo Interface: HBPH - Bldg Segment."""
 
+from binascii import hexlify
 from uuid import UUID, uuid5
 
 try:
@@ -243,9 +244,14 @@ class GHCompo_BuildingSegment(object):
 
     def _segment_identifier(self, _rooms):
         # type: (List[room.Room]) -> str
-        """Name the segment by this component's solve (document, instance, iteration) and its HB Rooms."""
-        members = "\n".join(sorted(rm.identifier for rm in _rooms))
-        return str(uuid5(_SEGMENT_ID_NAMESPACE, "{}\n{}".format(self.IGH.component_solve_key(), members)))
+        """Name the segment by this component's solve (document, instance, iteration) and its HB Rooms' names.
+
+        Names, not identifiers: HB Room components make new identifiers on every recompute,
+        but keep the names, so a held, stale group still meets its recompute under one identifier.
+        """
+        # -- Hex-encode each name so any text, separators and non-ASCII included, stays unambiguous.
+        names = sorted(hexlify(rm.display_name.encode("utf-8")).decode("ascii") for rm in _rooms)
+        return str(uuid5(_SEGMENT_ID_NAMESPACE, str(":".join([self.IGH.component_solve_key()] + names))))
 
     def run(self):
         # type: () -> Tuple[List[room.Room], BldgSegment]
@@ -257,8 +263,8 @@ class GHCompo_BuildingSegment(object):
         # -- Create the Building Segment once, read-only, so every output HB Room shares it and
         # -- no later edit on any branch can change it. Its identifier is stable across solves of
         # -- this component for the same HB Rooms, so a held, stale copy meets its recompute as a
-        # -- conflict, not as a second Building Segment. The HB Rooms are part of it, so a reordered
-        # -- tree can never give two different groups one identifier.
+        # -- conflict, not as a second Building Segment. The HB Room names are part of it, so a
+        # -- reordered tree cannot give two differently named groups one identifier.
         new_segment = self._create_bldg_segment()
         new_segment.identifier = self._segment_identifier(rooms)
         hbph_segment = new_segment.as_read_only()
