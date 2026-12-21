@@ -23,6 +23,7 @@ try:
         SummerVentilation,
     )
     from honeybee_ph.properties.room import RoomPhProperties
+    from honeybee_ph.thermal_bridge_collection import ThermalBridgeCollection
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph:\n\t{}".format(e))
 
@@ -113,10 +114,8 @@ class GHCompo_BuildingSegment(object):
         self.hb_rooms = _hb_rooms
         self.set_points = _SetPoints(_winter_set_temp, _summer_set_temp, _mechanical_cooling)
         self.mech_room_temp = _mech_room_temp
-        self.thermal_bridges = {}
         self.non_combustible_materials = _non_combustible_materials or False
         self.is_certified = _is_certified
-        self._create_tb_dict()
 
         # --------------------------------------------------------------------------------------------------------------
         # -- Sort out the fuel factors and any inputs
@@ -197,18 +196,6 @@ class GHCompo_BuildingSegment(object):
         obj.mechanical_cooling = self.set_points.mechanical_cooling
         return obj
 
-    def _create_tb_dict(self):
-        # -- Collect all the Thermal Bridges from all the Rooms input
-        # -- note that only one instance of each TB will be maintained on the
-        # -- final Building Segment
-        tb_dict = {}
-        for room in self.hb_rooms:
-            if not room:
-                continue
-            room_prop_ph = getattr(room.properties, "ph")  # type: RoomPhProperties
-            tb_dict.update(room_prop_ph.ph_bldg_segment.thermal_bridges)
-        self.thermal_bridges = tb_dict
-
     def _create_bldg_segment(self):
         # type: () -> BldgSegment
         """Returns a new HBPH BldgSegment object with attribute values set."""
@@ -225,7 +212,6 @@ class GHCompo_BuildingSegment(object):
         obj.set_points = self._create_hbph_set_points()
         obj.mech_room_temp = self.mech_room_temp
         obj.non_combustible_materials = self.non_combustible_materials
-        obj.thermal_bridges = self.thermal_bridges
         obj.wind_exposure_type = self.wind_exposure_type
         obj.summer_ventilation = self.summer_ventilation
         obj.is_certified = self.is_certified
@@ -240,15 +226,19 @@ class GHCompo_BuildingSegment(object):
         hbph_segment = self._create_bldg_segment()
 
         # -------------------------------------------------------------------------------------
+        # -- Every HB Room in the segment gets every Thermal Bridge on any of the input HB Rooms,
+        # -- as one shared collection. Raises if two different runs share an identifier.
+        rooms = [rm for rm in self.hb_rooms if rm]
+        segment_thermal_bridges = ThermalBridgeCollection.for_rooms(rooms)
+
+        # -------------------------------------------------------------------------------------
         # -- Set the new HBPH Building Segment on the HB rooms
         hb_rooms_ = []
-        for hb_room in self.hb_rooms:
-            if not hb_room:
-                continue
-
+        for hb_room in rooms:
             new_room = hb_room.duplicate()
             new_room_prop_ph = getattr(new_room.properties, "ph")  # type: RoomPhProperties
             new_room_prop_ph.ph_bldg_segment = hbph_segment
+            new_room_prop_ph.thermal_bridges = segment_thermal_bridges
             hb_rooms_.append(new_room)
 
         return hb_rooms_, hbph_segment

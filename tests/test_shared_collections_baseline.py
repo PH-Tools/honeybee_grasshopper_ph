@@ -40,13 +40,8 @@ def _segment(igh, rooms):
     return compo.run()[0]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=KnownV1Failure,
-    reason="v1: a run added to one Room after Bldg Segment conflicts with its sibling (GH #118). Fixed in phase 01.",
-)
 def test_subset_addition_after_bldg_segment_saves_both_memberships(fake_igh) -> None:
-    """GH #118: Add R1 to A, group A+B, add R2 to B only, rejoin. Expect A→{R1}, B→{R1,R2}."""
+    """Fixed in phase 01. GH #118: Add R1 to A, group A+B, add R2 to B only, rejoin. Expect A→{R1}, B→{R1,R2}."""
     room_a = Room.from_box("A", 4, 4, 3)
     room_b = Room.from_box("B", 4, 4, 3, origin=Point3D(6, 0, 0))
 
@@ -54,14 +49,6 @@ def test_subset_addition_after_bldg_segment_saves_both_memberships(fake_igh) -> 
     room_a, room_b = _segment(fake_igh, [room_a, room_b])
     (room_b,) = GHCompo_AddTBs([room_b], [_run("R2", 1)]).run()
     model = Model("baseline", [room_a, room_b])
-
-    # -- Ask the PH extension directly: Honeybee re-wraps extension errors as a bare Exception.
-    try:
-        model.properties.ph.to_dict()
-    except ValueError as error:
-        if "Conflicting BldgSegment objects share identifier" in str(error):
-            raise KnownV1Failure(str(error))
-        raise
 
     reloaded = Model.from_dict(model.to_dict())
     runs = {r.identifier: set(r.properties.ph.thermal_bridges) for r in reloaded.rooms}

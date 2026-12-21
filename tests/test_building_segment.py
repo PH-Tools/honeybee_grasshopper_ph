@@ -10,6 +10,7 @@ from honeybee_ph import phi, phius
 from honeybee_ph.bldg_segment import BldgSegment, PhVentilationSummerBypassMode, SummerVentilation
 from honeybee_ph.properties.room import RoomPhProperties
 from honeybee_ph.site import Site
+from honeybee_ph.thermal_bridge_collection import ThermalBridgeCollection
 from honeybee_ph_standards.sourcefactors.factors import Factor
 from ladybug_geometry.geometry3d.line import LineSegment3D
 from ladybug_geometry.geometry3d.pointvector import Point3D
@@ -26,7 +27,7 @@ def test_building_segment_run_populates_all_fields_and_round_trips(fake_igh) -> 
     hb_room = Room.from_box("Zone_1", 5.0, 4.0, 3.0)
     tb = PhThermalBridge("tb_balcony_1", LineSegment3D.from_end_points(Point3D(0, 0, 0), Point3D(5, 0, 0)))
     tb.display_name = "Balcony_TB"
-    hb_room.properties.ph.ph_bldg_segment.add_new_thermal_bridge(tb)
+    hb_room.properties.ph.thermal_bridges = ThermalBridgeCollection([tb])
 
     site = Site()
     site.display_name = "Custom_Site"
@@ -83,7 +84,7 @@ def test_building_segment_run_populates_all_fields_and_round_trips(fake_igh) -> 
     assert seg_out.set_points.mechanical_cooling is True
     assert seg_out.wind_exposure_type.number == 2
     assert seg_out.summer_ventilation is summer_vent
-    assert tb.identifier in seg_out.thermal_bridges
+    assert tb.identifier in room_ph.thermal_bridges
 
     restored = BldgSegment.from_dict(seg_out.to_dict())
     assert restored.display_name == "Tower_A"
@@ -99,7 +100,6 @@ def test_building_segment_run_populates_all_fields_and_round_trips(fake_igh) -> 
     assert restored.non_combustible_materials is True
     assert restored.wind_exposure_type.number == 2
     assert restored.summer_ventilation.summer_bypass_mode.number == 2
-    assert tb.identifier in restored.thermal_bridges
 
 
 def test_building_segment_legacy_16_arg_positional_call(fake_igh) -> None:
