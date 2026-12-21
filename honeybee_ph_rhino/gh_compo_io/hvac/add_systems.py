@@ -27,7 +27,7 @@ class GHCompo_AddMechSystems(object):
 
         self.ventilation_system = _vent_sys
         self.conditioning_systems = _conditioning_systems
-        self.supportive_devices = _supportive_devices
+        self.supportive_devices = [d for d in _supportive_devices if d]
         self.hb_rooms = _hb_rooms
 
     def _shared_ventilation_system(self):
@@ -50,6 +50,8 @@ class GHCompo_AddMechSystems(object):
         # type: () -> List[room.Room]
         # -- Checked before any HB Room is copied: a bad input changes nothing and drops nothing.
         ventilation_system = self._shared_ventilation_system()
+        # -- Read-only once, so every HB Room shares one object per device (the inputs stay editable).
+        supportive_devices = [device.as_read_only() for device in self.supportive_devices]
 
         hb_rooms_ = []
         for hb_room in self.hb_rooms:
@@ -71,7 +73,7 @@ class GHCompo_AddMechSystems(object):
 
             # ---------------------------------------------------------------------------
             # -- Supportive Devices
-            for supportive_device in self.supportive_devices:
+            for supportive_device in supportive_devices:
                 new_hvac.add_supportive_device(supportive_device)
 
             hb_rooms_.append(new_room)
