@@ -4,7 +4,7 @@
 """GHCompo Interface: HBPH - Add Mech Systems."""
 
 try:
-    from typing import Any, List, Optional
+    from typing import Any, List, Optional, Union
 except ImportError:
     pass  # IronPython 2.7
 
@@ -23,10 +23,10 @@ except ImportError as e:
 
 class GHCompo_AddMechSystems(object):
     def __init__(self, _vent_sys, _conditioning_systems, _supportive_devices=[], _hb_rooms=[], *args, **kwargs):
-        # type: (ventilation.PhVentilationSystem, List[heating.PhHeatingSystem], List[PhSupportiveDevice], List[room.Room],  *Any, **Any) -> None
+        # type: (ventilation.PhVentilationSystem, List[Union[heating.PhHeatingSystem, heat_pumps.PhHeatPumpSystem]], List[PhSupportiveDevice], List[room.Room],  *Any, **Any) -> None
 
         self.ventilation_system = _vent_sys
-        self.conditioning_systems = _conditioning_systems
+        self.conditioning_systems = [s for s in _conditioning_systems if s]
         self.supportive_devices = [d for d in _supportive_devices if d]
         self.hb_rooms = _hb_rooms
 
@@ -50,7 +50,11 @@ class GHCompo_AddMechSystems(object):
         # type: () -> List[room.Room]
         # -- Checked before any HB Room is copied: a bad input changes nothing and drops nothing.
         ventilation_system = self._shared_ventilation_system()
-        # -- Read-only once, so every HB Room shares one object per device (the inputs stay editable).
+        # -- Read-only once, so every HB Room shares one object per system or device (the inputs stay editable).
+        heat_pump_systems = [s for s in self.conditioning_systems if isinstance(s, heat_pumps.PhHeatPumpSystem)]
+        heating_systems = [
+            s.as_read_only() for s in self.conditioning_systems if not isinstance(s, heat_pumps.PhHeatPumpSystem)
+        ]
         supportive_devices = [device.as_read_only() for device in self.supportive_devices]
 
         hb_rooms_ = []
@@ -65,11 +69,10 @@ class GHCompo_AddMechSystems(object):
 
             # ---------------------------------------------------------------------------
             # -- Space Heating / Cooling
-            for ph_conditioning_system in self.conditioning_systems:
-                if isinstance(ph_conditioning_system, heat_pumps.PhHeatPumpSystem):
-                    new_hvac.add_heat_pump_system(ph_conditioning_system)
-                else:
-                    new_hvac.add_heating_system(ph_conditioning_system)
+            for heating_system in heating_systems:
+                new_hvac.add_heating_system(heating_system)
+            for heat_pump_system in heat_pump_systems:
+                new_hvac.add_heat_pump_system(heat_pump_system)
 
             # ---------------------------------------------------------------------------
             # -- Supportive Devices
