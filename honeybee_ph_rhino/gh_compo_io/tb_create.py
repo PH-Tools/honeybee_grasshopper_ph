@@ -126,16 +126,18 @@ class GHCompo_CreateTB(object):
         solve_key = self.IGH.component_solve_key()
         thermal_bridges_ = []
         for i in range(len(self.geometry)):
+            run_id = str(uuid5(_RUN_ID_NAMESPACE, "{}:{}".format(solve_key, i)))
+            # -- A default name must not change between solves, or an unchanged run would conflict with itself.
+            name = input_tools.clean_get(self.names, i) or "_unnamed_thermal_bridge_{}".format(run_id[:8])
             tb_builder = _TBBuilder(
                 self.IGH,
                 input_tools.clean_get(self.geometry, i),
-                input_tools.clean_get(self.names, i),
+                name,
                 input_tools.clean_get(self.psi_values, i),
                 input_tools.clean_get(self.fRsi_values, i, 0.75),
                 input_tools.clean_get(self.quantities, i, 1),
                 input_tools.clean_get(self.types, i, 15),
             )
-            run_id = str(uuid5(_RUN_ID_NAMESPACE, "{}:{}".format(solve_key, i)))
             thermal_bridges_.append(tb_builder.create_hbph_thermal_bridge(run_id))
 
         return thermal_bridges_

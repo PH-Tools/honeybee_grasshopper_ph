@@ -38,7 +38,8 @@ class GHCompo_AddTBs(object):
         HB Rooms that arrive sharing one collection leave sharing one new collection.
         The input HB Rooms are unchanged.
         """
-        additions = ThermalBridgeCollection(tb for tb in self.thermal_bridges if tb)
+        # -- Skip empty GH items; anything else that is not a Thermal Bridge raises.
+        additions = ThermalBridgeCollection(tb for tb in self.thermal_bridges if tb is not None)
         new_collections = {}  # type: Dict[int, ThermalBridgeCollection]
         hb_rooms_ = []
         for hb_room in self.hb_rooms:

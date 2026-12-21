@@ -61,14 +61,33 @@ def test_a_held_stale_run_conflicts_with_its_edit(fake_igh) -> None:
 
 
 def test_add_keeps_shared_rooms_sharing_and_leaves_inputs_unchanged(fake_igh) -> None:
-    rooms = _segment(fake_igh, _rooms(3))
+    rooms = _segment(fake_igh, GHCompo_AddTBs(_rooms(3), _create(fake_igh)).run())
     first = rooms[0].properties.ph.thermal_bridges
+    fake_igh.solve_key = "document:second-create:1"
 
     out = GHCompo_AddTBs(rooms, _create(fake_igh)).run()
 
     collections = [rm.properties.ph.thermal_bridges for rm in out]
-    assert collections[0] is collections[1] is collections[2] and len(collections[0]) == 2
-    assert rooms[0].properties.ph.thermal_bridges is first and not first
+    assert collections[0] is collections[1] is collections[2] and len(collections[0]) == 4
+    assert rooms[0].properties.ph.thermal_bridges is first and len(first) == 2
+
+
+def test_unchanged_unnamed_runs_gather_with_their_recompute(fake_igh) -> None:
+    rooms = _rooms(2)
+    (held,) = GHCompo_AddTBs([rooms[0]], _create(fake_igh)).run()
+    (fresh,) = GHCompo_AddTBs([rooms[1]], _create(fake_igh)).run()
+
+    out = _segment(fake_igh, [held, fresh])
+
+    assert len(out[0].properties.ph.thermal_bridges) == 2
+
+
+def test_add_skips_empty_items_and_refuses_other_values(fake_igh) -> None:
+    (room,) = GHCompo_AddTBs(_rooms(1), _create(fake_igh, 1) + [None]).run()
+    assert len(room.properties.ph.thermal_bridges) == 1
+
+    with pytest.raises(TypeError, match="Expected a PhThermalBridge"):
+        GHCompo_AddTBs(_rooms(1), _create(fake_igh, 1) + [0]).run()
 
 
 def test_bldg_segment_gives_every_room_the_union_once(fake_igh) -> None:
