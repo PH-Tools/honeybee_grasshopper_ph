@@ -372,9 +372,9 @@ class GHCompo_CreateSpaceConditioningSystem(object):
             return new_heating_system
 
         # -- Set any cooling params if its a heat-pump
-        new_heating_system.cooling_params.percent_coverage = self.cooling_percent_coverage
         for mode, input_name in _COOLING_INPUTS:
-            self.set_cooling_params(new_heating_system.cooling_params, mode, input_name)
+            if self.set_cooling_params(new_heating_system.cooling_params, mode, input_name):
+                new_heating_system.cooling_params.percent_coverage = self.cooling_percent_coverage
 
         self.warn_cooling_without_dehumidification(new_heating_system)
 
@@ -395,11 +395,11 @@ class GHCompo_CreateSpaceConditioningSystem(object):
                 print(msg)
 
     def set_cooling_params(self, _cooling_params, _mode, _input_name):
-        # type: (heat_pumps.PhHeatPumpCoolingParams, str, str) -> None
-        """Give the heat pump its own copy of the settings connected for one cooling mode, if any."""
+        # type: (heat_pumps.PhHeatPumpCoolingParams, str, str) -> bool
+        """Give the heat pump its own copy of the settings connected for one cooling mode. False if none are."""
         user_input = self.input_dict.get(_input_name, None)
         if not user_input or user_input == "None":
-            return
+            return False
 
         expected = type(getattr(_cooling_params, _mode))
         if not isinstance(user_input, expected):
@@ -409,3 +409,4 @@ class GHCompo_CreateSpaceConditioningSystem(object):
             )
         # -- A copy, so two heat pumps fed by one component share nothing.
         setattr(_cooling_params, _mode, user_input.duplicate())
+        return True

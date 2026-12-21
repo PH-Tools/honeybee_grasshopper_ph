@@ -45,7 +45,8 @@ for x in (m, b, loaded):
     annual, monthly = per[0][annual_id], per[0][monthly_id]
     assert annual.is_read_only and monthly.is_read_only
     assert (annual.annual_COP, annual.percent_coverage, annual.cooling_params.percent_coverage) == (3.2, 0.6, cooled)
-    assert (monthly.COP_1, monthly.COP_2, monthly.percent_coverage) == (2.5, 2.5, 0.0), monthly.to_dict()
+    assert (monthly.COP_1, monthly.COP_2, monthly.percent_coverage) == (2.8, 2.8, 0.0), monthly.to_dict()
+    assert monthly.cooling_params.percent_coverage == 0.25
     assert (monthly.ambient_temp_1, monthly.ambient_temp_2) == (0.0, 0.0), monthly.to_dict()
     for p in (annual, monthly):
         used = [n for n in ("ventilation", "recirculation", "dehumidification", "panel") if getattr(p.cooling_params, n).used]
@@ -89,7 +90,7 @@ def replay(doc, folder):
     set_inputs(recirculation, {CAPACITY: "6 KW", VARIABLE: "False"})
     set_inputs(dehumidification, {COOLING_TYPE: "3-Dehumidification"})  # -- Its name is left blank
     set_inputs(annual, {SYSTEM_TYPE: "5-heat_pump_annual", NAME: "Annual", HEATING: "0.6", COP: "3.2"})
-    set_inputs(monthly, {SYSTEM_TYPE: "6-heat_pump_monthly", NAME: "Monthly", HEATING: "0", COP: "2.5", TEMPS: "0"})
+    set_inputs(monthly, {SYSTEM_TYPE: "6-heat_pump_monthly", NAME: "Monthly", HEATING: "0", COP: "2.8", TEMPS: "0"})
     set_inputs(monthly, {COOLED: "0.25"})
     set_inputs(heater, {SYSTEM_TYPE: "1-direct_electric", HEATING: "0.4"})
 

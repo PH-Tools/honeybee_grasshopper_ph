@@ -84,7 +84,7 @@ def test_two_heat_pumps_fed_by_one_cooling_params_component_share_nothing(fake_i
     assert (recirculation.user_data["note"], recirculation.capacity) == (["a"], 6.0)
 
 
-@pytest.mark.parametrize("typed, stored", [(0.4, 0.4), (40, 0.4), (0, 0.0), ("", 1.0), (None, 1.0)])
+@pytest.mark.parametrize("typed, stored", [(0.4, 0.4), (40, 0.4), (100, 1.0), (0, 0.0), ("", 1.0), (None, 1.0)])
 def test_the_cooling_coverage_input_is_applied_apart_from_heating(fake_igh, typed, stored):
     """v1 showed this input and never read it: cooling coverage was always 100%."""
     cooling = {"panel": _cooling(fake_igh, "panel")}
@@ -93,6 +93,13 @@ def test_the_cooling_coverage_input_is_applied_apart_from_heating(fake_igh, type
     )
 
     assert (heat_pump.percent_coverage, heat_pump.cooling_params.percent_coverage) == (0.7, stored)
+
+
+@pytest.mark.parametrize("type_id", [5, 6])
+def test_the_cooling_coverage_of_a_heating_only_heat_pump_changes_nothing(fake_igh, type_id):
+    first, second = [_heat_pump(fake_igh, type_id, _percent_bldg_cooling_covered=c) for c in (0.4, 0.7)]
+
+    assert first.has_same_configuration(second)
 
 
 def test_a_cooling_coverage_that_is_not_a_fraction_is_refused(fake_igh):

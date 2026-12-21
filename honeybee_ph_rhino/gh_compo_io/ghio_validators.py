@@ -274,7 +274,7 @@ class FloatPercentage(Validated):
         # -- (but a sum of fractions may round to just over 1.0: that is all of it, not 1%)
         if 1.0 < new_value < 1.0 + 1e-6:
             new_value = 1.0
-        elif 1.0 < new_value < 100.0:
+        elif 1.0 < new_value <= 100.0:
             new_value = new_value / 100
 
         if not 0.0 <= new_value <= 1.0:
