@@ -3,7 +3,7 @@
 # ///
 """Rhino 8 ScriptEditor (Python 3) only. Replay the fixed GH1 fixture off canvas.
 
-Shared collections v2, phase 01 (PH-Tools/honeybee_ph#202). The saved components run the
+Shared collections v2, phases 01 and 02 (PH-Tools/honeybee_ph#202, #204). The saved components run the
 worktree Honeybee-PH and honeybee_ph_rhino in a private IronPython engine, never Rhino's
 shared interpreter. Run it only in a disposable Rhino with one empty, unsaved document in
 metres. Expectations are the v2 ones: Create keeps run IDs across recomputes, a transform
@@ -156,6 +156,19 @@ try:
     raise AssertionError('segment Thermal Bridges did not raise')
 except SegmentThermalBridgesRemovedError:
     pass
+# -- Phase 02: one read-only Building Segment, shared through HB Model, HB Move and HB Load Objects.
+from honeybee_ph_utils.read_only import ReadOnlyError
+seg = m.rooms[0].properties.ph.ph_bldg_segment
+assert seg.is_read_only and all(r.properties.ph.ph_bldg_segment is seg for r in m.rooms + b.rooms)
+seg_loaded = loaded.rooms[0].properties.ph.ph_bldg_segment
+assert seg_loaded.is_read_only and seg_loaded.identifier == seg.identifier
+assert all(r.properties.ph.ph_bldg_segment is seg_loaded for r in loaded.rooms)
+assert seg_loaded.has_same_configuration(seg)
+try:
+    seg.site.climate.display_name = 'edited in place'
+    raise AssertionError('segment edit was not refused')
+except ReadOnlyError:
+    pass
 """
 
 
@@ -294,17 +307,13 @@ assert signature(b)==signature(loaded)
         tb.Simplify = rooms.Simplify = simplify
         edges_at(indices)
         if reject:
-            # -- The pilot's Bldg Segment refused repeated HB Rooms; v2 leaves that to PHX. Report what happens.
+            # -- Phase 02: Bldg Segment refuses an HB Room given twice, and nothing downstream is written.
             before = path.read_bytes()
             doc.NewSolution(True)
-            errors = [
-                (o.NickName, str(e)) for o in doc.Objects for e in o.RuntimeMessages(GH_RuntimeMessageLevel.Error)
-            ]
-            print(
-                "REPORT | {} | file {} | errors {}".format(
-                    indices, "unchanged" if path.read_bytes() == before else "rewritten", errors
-                )
-            )
+            errors = [str(e) for e in segment.RuntimeMessages(GH_RuntimeMessageLevel.Error)]
+            assert any("input more than once" in e for e in errors), errors
+            assert path.read_bytes() == before
+            print("PASS | {} | repeated HB Rooms refused by Bldg Segment, file unchanged".format(indices))
         else:
             engine.Execute("del moves[:]", scope)
             try:
