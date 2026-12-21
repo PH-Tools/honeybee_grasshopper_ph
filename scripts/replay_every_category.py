@@ -83,7 +83,9 @@ for x, start in ((m, 0), (b, 10), (loaded, 10)):
     assert all(r.properties.ph.ph_bldg_segment is segment for r in x.rooms) and segment.is_read_only
     assert all(r.properties.ph.ph_foundations[0] is slab for r in x.rooms) and slab.is_read_only
     runs = [r.properties.ph.thermal_bridges for r in x.rooms]
-    assert [len(t) for t in runs] == [4, 3, 3, 3], [len(t) for t in runs]
+    assert len(gathered) == 3 and late not in gathered
+    assert [sorted(t) for t in runs] == [sorted(gathered + [late])] + [sorted(gathered)] * 3, runs
+    assert runs[0][late].quantity == 3.0
     every = x.properties.ph.thermal_bridges
     assert len(every) == 4 and all(t.geometry.vertices[0].x == start for t in every.values())
     assert abs(sum(t.length * t.psi_value * t.quantity for t in every.values()) - (0.9 + 3 * 0.3)) < 1e-8
@@ -104,8 +106,11 @@ def convert(path, folder):
     for script, flags in (("hbjson_to_metr_json.py", []), ("hbjson_to_wufi_xml.py", ["0"])):
         command = [python, str(phx / "PHX" / script), str(path), "out", folder, "True", "False", "False", "False"]
         done = subprocess.run(command + flags, capture_output=True, text=True, cwd=str(phx))
-        if done.returncode:
-            raise AssertionError(done.stderr)
+        if done.returncode or done.stderr:  # -- PHX.run stops the export component on either
+            raise AssertionError(done.stderr or done.stdout)
+        warnings = [line for line in done.stdout.splitlines() if "WARNING" in line]
+        if any("No people found" not in w and "No infiltration found" not in w for w in warnings):
+            raise AssertionError(warnings)  # -- The fixture has no loads, and nothing else to report
     return tuple((Path(folder) / name).read_text(encoding="utf-8") for name in ("out.json", "out.xml"))
 
 
@@ -128,6 +133,8 @@ def check_exports(metr_text, wufi_text, capacity):
     ]
     assert abs(sum(psi_l) - 1.8) < 1e-6, blocks
     assert len(re.findall(r"<PhotovoltaicRenewableEnergy>1000.0<", wufi_text)) == 1
+    cooling = re.findall(r"<MaxRecirculationAirCoolingPower.*?>(.*?)<", wufi_text)
+    assert [float(kw) for kw in cooling] == [capacity], cooling
 
 
 def replay(doc, folder):
@@ -219,6 +226,13 @@ def replay(doc, folder):
     for component in scripts + placed:
         tb.bind(component, engine)
 
+    def identifiers(param, scope):
+        found = []
+        for goo in param.VolatileData.AllData(True):
+            scope.SetVariable("run", goo.Value)
+            found.append(str(engine.Execute("str(run.identifier)", scope)))
+        return found
+
     def solve_and_check(text, capacity, full):
         by_position("cooling", {COOLING_CAPACITY: text})
         tb.solve(doc, full=full)
@@ -227,6 +241,9 @@ def replay(doc, folder):
         scope.SetVariable("root", str(tb.ROOT))
         scope.SetVariable("path", str(path))
         tb.read_models(nodes, scope)
+        scope.SetVariable("late", identifiers(c["late_tb"].Params.Output[1], scope)[0])
+        scope.SetVariable("gathered_text", ",".join(identifiers(add_tb.Params.Input[0], scope)))
+        engine.Execute("gathered = gathered_text.split(',')", scope)
         pv.run_check(engine, scope)
         exports = Path(folder) / "exports"
         check_exports(*convert(path, str(exports)), capacity)
