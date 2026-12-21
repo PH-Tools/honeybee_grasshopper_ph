@@ -134,24 +134,22 @@ class _TrunkPipeBuilder(object):
                 )
             )
 
-        # -- Add the Branch piping
+        # -- Add the Branch piping. The Trunk owns copies, so edits never reach the inputs. Bare
+        # -- fixtures share one Branch made here (an input Branch keeps its own fixtures and identifier).
+        bare_fixtures_branch = None
         for hbph_branch in self.dhw_branches:
             if hasattr(hbph_branch, "fixtures"):
-                # -- A copy of the Branch: a bare fixture added below must never change the caller's.
                 hbph_obj.add_branch(hbph_branch.duplicate())
-            else:
-                hbph_fixture = hbph_branch
-                if len(hbph_obj.branches) == 0:
-                    # -- Create a new branch, and add the input as a fixture
-                    new_branch = hot_water_piping.PhHvacPipeBranch()
-                    new_branch.identifier = pipe_identifier(self.IGH, "trunk:{}:branch".format(self.index))
-                    name_pipe_element(new_branch.pipe_element, self.IGH, "trunk:{}:branch:element".format(self.index))
-                    new_branch.display_name = self.display_name
-                    new_branch.add_fixture(hbph_fixture.duplicate())  # -- Owned: edits never reach the input
-                    hbph_obj.add_branch(new_branch)
-                else:
-                    # -- Host the fixture on the existing branch
-                    hbph_obj.branches[0].add_fixture(hbph_fixture.duplicate())
+                continue
+            if bare_fixtures_branch is None:
+                bare_fixtures_branch = hot_water_piping.PhHvacPipeBranch()
+                bare_fixtures_branch.identifier = pipe_identifier(self.IGH, "trunk:{}:branch".format(self.index))
+                name_pipe_element(
+                    bare_fixtures_branch.pipe_element, self.IGH, "trunk:{}:branch:element".format(self.index)
+                )
+                bare_fixtures_branch.display_name = self.display_name
+                hbph_obj.add_branch(bare_fixtures_branch)
+            bare_fixtures_branch.add_fixture(hbph_branch.duplicate())
 
         name_pipe_element(hbph_obj.pipe_element, self.IGH, "trunk:{}:element".format(self.index))
         return hbph_obj

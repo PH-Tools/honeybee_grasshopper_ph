@@ -256,3 +256,22 @@ def test_a_tank_keeps_a_given_zero_quantity_and_volume(fake_igh):
     tank = GHCompo_CreateSHWTank(None, "T", 0, None, None, 0.0, None, None, None, None, fake_igh).run()
 
     assert (tank.quantity, tank.storage_capacity) == (0, 0.0)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# -- Review round 3
+
+
+def test_bare_fixtures_get_their_own_branch_and_an_input_branch_keeps_its_fixtures(fake_igh):
+    branches = _branches(fake_igh, _fixtures(fake_igh, 2))
+    fake_igh.solve_key = "document:fixtures:1"
+    bare = _fixtures(fake_igh, 1)
+
+    (trunk,) = _trunks(fake_igh, branches + bare)
+
+    assert [len(b.fixtures) for b in trunk.branches] == [2, 1]
+    assert trunk.branches[0].to_dict() == branches[0].to_dict()
+
+
+def test_an_empty_tank_type_takes_the_default(fake_igh):
+    assert str(GHCompo_CreateSHWTank("", "T", None, None, None, None, None, None, None, None, fake_igh).run().tank_type)

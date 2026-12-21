@@ -50,7 +50,7 @@ class GHCompo_CreateSHWTank(object):
             storage_tank.identifier = str(uuid5(_TANK_ID_NAMESPACE, self.IGH.component_solve_key()))
 
         # -- A given 0 (tank type '0-No storage tank', no tanks, no volume or losses, 0 C) is a value, not a missing input.
-        given = lambda value, default: default if value is None else value
+        given = lambda value, default: default if value is None or value == "" else value
         storage_tank.tank_type = given(self.tank_type, storage_tank.tank_type)
         storage_tank.display_name = self.display_name or storage_tank.display_name
         storage_tank.quantity = given(self.quantity, storage_tank.quantity)
