@@ -51,10 +51,7 @@ class GHCompo_AddMechSystems(object):
         # -- Checked before any HB Room is copied: a bad input changes nothing and drops nothing.
         ventilation_system = self._shared_ventilation_system()
         # -- Read-only once, so every HB Room shares one object per system or device (the inputs stay editable).
-        heat_pump_systems = [s for s in self.conditioning_systems if isinstance(s, heat_pumps.PhHeatPumpSystem)]
-        heating_systems = [
-            s.as_read_only() for s in self.conditioning_systems if not isinstance(s, heat_pumps.PhHeatPumpSystem)
-        ]
+        conditioning_systems = [system.as_read_only() for system in self.conditioning_systems]
         supportive_devices = [device.as_read_only() for device in self.supportive_devices]
 
         hb_rooms_ = []
@@ -69,10 +66,11 @@ class GHCompo_AddMechSystems(object):
 
             # ---------------------------------------------------------------------------
             # -- Space Heating / Cooling
-            for heating_system in heating_systems:
-                new_hvac.add_heating_system(heating_system)
-            for heat_pump_system in heat_pump_systems:
-                new_hvac.add_heat_pump_system(heat_pump_system)
+            for conditioning_system in conditioning_systems:
+                if isinstance(conditioning_system, heat_pumps.PhHeatPumpSystem):
+                    new_hvac.add_heat_pump_system(conditioning_system)
+                else:
+                    new_hvac.add_heating_system(conditioning_system)
 
             # ---------------------------------------------------------------------------
             # -- Supportive Devices

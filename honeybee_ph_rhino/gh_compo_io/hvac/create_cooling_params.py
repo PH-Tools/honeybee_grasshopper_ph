@@ -51,7 +51,7 @@ inputs_base = {
     ),
     2: ComponentInput(
         _name="percent_coverage",
-        _description="(float) default=1.0 The fraction of total cooling supplied by this system (0-1)",
+        _description="Not used. Set '_percent_bldg_cooling_covered' on the 'Create Space Conditioning System' component instead: a heat pump has one cooling coverage for all of its cooling modes.",
         _type_hint=Component.NewFloatHint(),
     ),
 }
@@ -187,21 +187,25 @@ def get_component_inputs(_param_type):
 # -- Facades for Cooling-Param Constructors (So they can do input validation and unit conversion)
 # -- DEV-NOTE: Do not use .get() during __init__ since the interface may pass a None value.
 # -- Instead, use square brackets and the 'or' keyword to set a default value.
+# -- Give a default name with 'or' too: a default given to HBName gets a random suffix, so an
+# -- unchanged recompute would no longer equal the copy the HB Rooms hold.
 
 
 class FacadePhCoolingVentilation(object):
-    display_name = ghio_validators.HBName("display_name", default="_unnamed_ventilation_cooling_")
+    display_name = ghio_validators.HBName("display_name")
     min_coil_temp = ghio_validators.UnitDegreeC("min_coil_temp", default=10)
     capacity = ghio_validators.UnitKW("capacity", default=10)
+    single_speed = ghio_validators.Boolean("single_speed", default=False)
+    annual_COP = ghio_validators.FloatNonZero("annual_COP", default=2.0)
 
     def __init__(self, _IGH, _input_dict):
         # type: (gh_io.IGH, Dict) -> None
         self.IGH = _IGH
-        self.display_name = _input_dict["display_name"]
-        self.single_speed = _input_dict["single_speed"] or False
+        self.display_name = _input_dict["display_name"] or "_unnamed_ventilation_cooling_"
+        self.single_speed = _input_dict["single_speed"]
         self.min_coil_temp = _input_dict["min_coil_temp"]
         self.capacity = _input_dict["capacity"]
-        self.annual_COP = _input_dict["annual_COP"] or 2.0
+        self.annual_COP = _input_dict["annual_COP"]
 
     def build(self):
         # type: () -> heat_pumps.PhHeatPumpCoolingParams_Ventilation
@@ -216,21 +220,24 @@ class FacadePhCoolingVentilation(object):
 
 
 class FacadePhCoolingRecirculation(object):
-    display_name = ghio_validators.HBName("display_name", default="_unnamed_recirculation_cooling_")
+    display_name = ghio_validators.HBName("display_name")
     min_coil_temp = ghio_validators.UnitDegreeC("min_coil_temp", default=10)
     flow_rate_m3_s = ghio_validators.UnitM3_S("flow_rate_m3_s", default=0.0278)
     capacity = ghio_validators.UnitKW("capacity", default=10)
+    single_speed = ghio_validators.Boolean("single_speed", default=False)
+    annual_COP = ghio_validators.FloatNonZero("annual_COP", default=2.0)
+    flow_rate_variable = ghio_validators.Boolean("flow_rate_variable", default=True)
 
     def __init__(self, _IGH, _input_dict):
         # type: (gh_io.IGH, Dict) -> None
         self.IGH = _IGH
-        self.display_name = _input_dict["display_name"]
-        self.single_speed = _input_dict["single_speed"] or False
+        self.display_name = _input_dict["display_name"] or "_unnamed_recirculation_cooling_"
+        self.single_speed = _input_dict["single_speed"]
         self.min_coil_temp = _input_dict["min_coil_temp"]
         self.flow_rate_m3_s = _input_dict["flow_rate_m3_s"]
-        self.flow_rate_variable = _input_dict["flow_rate_variable"] or True
+        self.flow_rate_variable = _input_dict["flow_rate_variable"]
         self.capacity = _input_dict["capacity"]
-        self.annual_COP = _input_dict["annual_COP"] or 2.0
+        self.annual_COP = _input_dict["annual_COP"]
 
         self.check_capacity()
 
@@ -267,15 +274,16 @@ class FacadePhCoolingRecirculation(object):
 
 
 class FacadePhCoolingDehumidification(object):
-    display_name = ghio_validators.HBName("display_name", default="_unnamed_dehumidification_cooling_")
-    percent_coverage = ghio_validators.FloatPercentage("percent_coverage", default=1.0)
+    display_name = ghio_validators.HBName("display_name")
+    useful_heat_loss = ghio_validators.Boolean("useful_heat_loss", default=False)
+    annual_COP = ghio_validators.FloatNonZero("annual_COP", default=2.0)
 
     def __init__(self, _IGH, _input_dict):
         # type: (gh_io.IGH, Dict) -> None
         self.IGH = _IGH
-        self.display_name = _input_dict["display_name"]
-        self.useful_heat_loss = _input_dict["useful_heat_loss"] or False
-        self.annual_COP = _input_dict["annual_COP"] or 2.0
+        self.display_name = _input_dict["display_name"] or "_unnamed_dehumidification_cooling_"
+        self.useful_heat_loss = _input_dict["useful_heat_loss"]
+        self.annual_COP = _input_dict["annual_COP"]
 
     def build(self):
         # type: () -> heat_pumps.PhHeatPumpCoolingParams_Dehumidification
@@ -288,14 +296,14 @@ class FacadePhCoolingDehumidification(object):
 
 
 class FacadePhCoolingPanel(object):
-    display_name = ghio_validators.HBName("display_name", default="_unnamed_panel_cooling_")
-    percent_coverage = ghio_validators.FloatPercentage("percent_coverage", default=1.0)
+    display_name = ghio_validators.HBName("display_name")
+    annual_COP = ghio_validators.FloatNonZero("annual_COP", default=2.0)
 
     def __init__(self, _IGH, _input_dict):
         # type: (gh_io.IGH, Dict) -> None
         self.IGH = _IGH
-        self.display_name = _input_dict["display_name"]
-        self.annual_COP = _input_dict["annual_COP"] or 2.0
+        self.display_name = _input_dict["display_name"] or "_unnamed_panel_cooling_"
+        self.annual_COP = _input_dict["annual_COP"]
 
     def build(self):
         # type: () -> heat_pumps.PhHeatPumpCoolingParams_Panel
@@ -358,6 +366,14 @@ class GHCompo_CreateCoolingSystem(object):
                 "Please only input one of the types: {}".format(self.param_type, self.valid_cooling_param_types)
             )
 
+        # -- Blank text is an input left empty. A typed 0 or False is not.
+        inputs = dict((name, None if value == "" else value) for name, value in self.input_dict.items())
+        if inputs.get("percent_coverage") is not None:
+            self.IGH.warning(
+                "'percent_coverage' is not used here. Set '_percent_bldg_cooling_covered' on the 'Create Space "
+                "Conditioning System' component: a heat pump has one cooling coverage for all of its cooling modes."
+            )
+
         # --- Build the Cooling system from the user_inputs
-        cooling_param_builder = cooling_param_class(self.IGH, self.input_dict)
+        cooling_param_builder = cooling_param_class(self.IGH, inputs)
         return cooling_param_builder.build()

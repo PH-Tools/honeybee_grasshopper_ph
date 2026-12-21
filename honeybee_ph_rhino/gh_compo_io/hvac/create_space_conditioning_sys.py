@@ -50,6 +50,18 @@ _BOILER_FUELS = {
 }  # type: Dict[type, Dict[int, str]]
 
 
+# -- The performance inputs of a heat pump, which cannot be zero or less.
+_HEAT_PUMP_PERFORMANCE = ("annual_COP", "total_system_perf_ratio", "monthly_COPS")
+
+# -- The input for each cooling mode of a heat pump's Cooling Params
+_COOLING_INPUTS = (
+    ("ventilation", "_cooling_params_ventilation_air"),
+    ("recirculation", "_cooling_params_recirculation_air"),
+    ("dehumidification", "_cooling_params_dehumidification"),
+    ("panel", "_cooling_params_chilled_panel"),
+)
+
+
 # -----------------------------------------------------------------------------
 # Setup the component input node groups
 
@@ -109,7 +121,10 @@ inputs_heat_pump_annual.update(
             _description="Inverse of the COP. energy-in/energy-out",
             _type_hint=Component.NewStrHint(),
         ),
-        6: ComponentInput(_name="_percent_bldg_cooling_covered", _description=""),
+        6: ComponentInput(
+            _name="_percent_bldg_cooling_covered",
+            _description="(float) default=1.0 The fraction of the building's total cooling covered by this system (0-1.0). Used only if any cooling params are connected.",
+        ),
         7: ComponentInput(_name="_cooling_params_ventilation_air", _description=""),
         8: ComponentInput(_name="_cooling_params_recirculation_air", _description=""),
         9: ComponentInput(_name="_cooling_params_dehumidification", _description=""),
@@ -134,7 +149,10 @@ inputs_heat_pump_monthly.update(
             _type_hint=Component.NewStrHint(),
             _target_unit="C",
         ),
-        6: ComponentInput(_name="_percent_bldg_cooling_covered", _description=""),
+        6: ComponentInput(
+            _name="_percent_bldg_cooling_covered",
+            _description="(float) default=1.0 The fraction of the building's total cooling covered by this system (0-1.0). Used only if any cooling params are connected.",
+        ),
         7: ComponentInput(_name="_cooling_params_ventilation_air", _description=""),
         8: ComponentInput(_name="_cooling_params_recirculation_air", _description=""),
         9: ComponentInput(_name="_cooling_params_dehumidification", _description=""),
@@ -206,6 +224,20 @@ def boiler_fuel(_system_class, _input):
         )
 
 
+def performance_value(_name, _input):
+    # type: (str, Any) -> Any
+    """Return a heat pump's COP or performance ratio (or list of them) as floats. Raise ValueError for 0 or less."""
+    if isinstance(_input, (list, tuple, set)):
+        return [performance_value(_name, value) for value in _input]
+    try:
+        value = float(_input)
+    except (TypeError, ValueError):
+        raise ValueError("Error: input for '{}' must be a number. Got: {!r}.".format(_name, _input))
+    if not value > 0:
+        raise ValueError("Error: input for '{}' must be greater than 0. Got: {}.".format(_name, _input))
+    return value
+
+
 class GHCompo_CreateSpaceConditioningSystem(object):
     system_classes = {
         1: heating.PhHeatingDirectElectric,
@@ -226,6 +258,7 @@ class GHCompo_CreateSpaceConditioningSystem(object):
     ]
 
     heating_percent_coverage = ghio_validators.FloatPercentage("heating_percent_coverage", default=1.0)
+    cooling_percent_coverage = ghio_validators.FloatPercentage("cooling_percent_coverage", default=1.0)
 
     def __init__(self, _IGH, _system_type, _input_dict, *args, **kwargs):
         # type: (gh_io.IGH, int, Dict[str, Any], *Any, **Any) -> None
@@ -234,6 +267,7 @@ class GHCompo_CreateSpaceConditioningSystem(object):
         self.input_dict = _input_dict
         # -- These inputs' names start with "_", so they are not found as attributes of the system in run().
         self.heating_percent_coverage = self._input_or("_percent_bldg_heating_covered", None)
+        self.cooling_percent_coverage = self._input_or("_percent_bldg_cooling_covered", None)
         self.display_name = self._input_or("_display_name", "__unnamed_system__")
 
     def _input_or(self, _name, _default):
@@ -324,6 +358,8 @@ class GHCompo_CreateSpaceConditioningSystem(object):
 
             if attr_name == "fuel" and heating_system_class in _BOILER_FUELS:
                 user_input = boiler_fuel(heating_system_class, user_input)
+            if attr_name in _HEAT_PUMP_PERFORMANCE:
+                user_input = performance_value(attr_name, user_input)
 
             # -- Set the attribute value
             setattr(new_heating_system, attr_name, user_input)
@@ -336,22 +372,9 @@ class GHCompo_CreateSpaceConditioningSystem(object):
             return new_heating_system
 
         # -- Set any cooling params if its a heat-pump
-        self.set_cooling_params(
-            self.input_dict.get("_cooling_params_ventilation_air", None),
-            new_heating_system.cooling_params.ventilation,
-        )
-        self.set_cooling_params(
-            self.input_dict.get("_cooling_params_recirculation_air", None),
-            new_heating_system.cooling_params.recirculation,
-        )
-        self.set_cooling_params(
-            self.input_dict.get("_cooling_params_dehumidification", None),
-            new_heating_system.cooling_params.dehumidification,
-        )
-        self.set_cooling_params(
-            self.input_dict.get("_cooling_params_chilled_panel", None),
-            new_heating_system.cooling_params.panel,
-        )
+        new_heating_system.cooling_params.percent_coverage = self.cooling_percent_coverage
+        for mode, input_name in _COOLING_INPUTS:
+            self.set_cooling_params(new_heating_system.cooling_params, mode, input_name)
 
         self.warn_cooling_without_dehumidification(new_heating_system)
 
@@ -371,11 +394,18 @@ class GHCompo_CreateSpaceConditioningSystem(object):
                 self.IGH.warning(msg)
                 print(msg)
 
-    def set_cooling_params(self, _user_input_clg_params, _system_clg_params):
-        # type: (str, heat_pumps.PhHeatPumpCoolingParams_Base) -> None
-        """Set all the System's Cooling parameters to match the user-inputs"""
-        if not _user_input_clg_params or _user_input_clg_params == "None":
+    def set_cooling_params(self, _cooling_params, _mode, _input_name):
+        # type: (heat_pumps.PhHeatPumpCoolingParams, str, str) -> None
+        """Give the heat pump its own copy of the settings connected for one cooling mode, if any."""
+        user_input = self.input_dict.get(_input_name, None)
+        if not user_input or user_input == "None":
             return
 
-        for k, v in vars(_user_input_clg_params).items():
-            setattr(_system_clg_params, k, v)
+        expected = type(getattr(_cooling_params, _mode))
+        if not isinstance(user_input, expected):
+            raise TypeError(
+                "Error: '{}' needs a {}. Got: {}. Check the '_cooling_type' of the 'Create Cooling Params' "
+                "component connected to it.".format(_input_name, expected.__name__, type(user_input).__name__)
+            )
+        # -- A copy, so two heat pumps fed by one component share nothing.
+        setattr(_cooling_params, _mode, user_input.duplicate())
