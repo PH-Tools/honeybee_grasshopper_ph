@@ -129,7 +129,7 @@ def test_a_system_without_a_ventilator_is_refused_naming_it_and_drops_no_hb_room
     system.display_name = "Broken"
     rooms = _rooms(2)
 
-    with pytest.raises(ValueError, match="'Broken' has no Ventilator.*'R0', 'R1'"):
+    with pytest.raises(ValueError, match="'Broken' \\(.+\\) has no Ventilator.*'R0', 'R1'"):
         GHCompo_AddMechSystems(system, [], [], rooms).run()
 
 

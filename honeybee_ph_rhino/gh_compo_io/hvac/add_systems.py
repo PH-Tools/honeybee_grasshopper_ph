@@ -37,9 +37,11 @@ class GHCompo_AddMechSystems(object):
             return None
         if not self.ventilation_system.ventilation_unit:
             raise ValueError(
-                "The Ventilation System '{}' has no Ventilator (ERV/HRV), so it cannot serve the HB Rooms {}. "
+                "The Ventilation System '{}' ({}) has no Ventilator (ERV/HRV), so it cannot serve the HB Rooms {}. "
                 "Connect a Ventilator to its Create Ventilation System component.".format(
-                    self.ventilation_system.display_name, [rm.display_name for rm in self.hb_rooms]
+                    self.ventilation_system.display_name,
+                    self.ventilation_system.identifier,
+                    [rm.display_name for rm in self.hb_rooms],
                 )
             )
         return self.ventilation_system.as_read_only()
