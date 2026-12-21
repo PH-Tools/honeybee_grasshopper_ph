@@ -76,11 +76,13 @@ def test_the_segment_identifier_is_stable_across_solves_and_distinct_per_compone
 
 def test_a_held_stale_segment_conflicts_with_its_recompute(fake_igh):
     """A Data Dam holding an old solve meets the edited recompute under one identifier and is refused."""
-    held_rooms, _ = _solve(fake_igh, _rooms(1, "A"), name="Block")
-    new_rooms, _ = _solve(fake_igh, _rooms(1, "B"), name="Block, renamed")
+    rooms = _rooms(2)
+    held_rooms, _ = _solve(fake_igh, rooms[:1] + rooms[1:], name="Block")
+    new_rooms, _ = _solve(fake_igh, rooms, name="Block, renamed")
+    new_rooms[1].identifier = "Moved_copy"  # -- Only the segment conflicts, not the HB Room identifiers
 
     with pytest.raises(Exception, match="Two different Building Segments share the identifier"):
-        Model("M", held_rooms + new_rooms).to_dict()
+        Model("M", held_rooms[:1] + new_rooms[1:]).to_dict()
 
 
 def test_a_room_given_twice_is_refused(fake_igh):
@@ -107,17 +109,33 @@ def test_branches_into_two_climates_keep_their_own_configurations(fake_igh):
     # -- It edits a copy and assigns it to its group; the warm branch and the input are unchanged
     edited = cold.duplicate()
     edited.num_dwelling_units = 9
+    edited = edited.as_read_only()
     for rm in cold_rooms:
         rm.properties.ph.ph_bldg_segment = edited
-    assert {rm.properties.ph.ph_bldg_segment.num_dwelling_units for rm in cold_rooms} == {9}
+    assert all(rm.properties.ph.ph_bldg_segment is edited for rm in cold_rooms)
     assert all(rm.properties.ph.ph_bldg_segment is warm for rm in warm_rooms)
     assert all(rm.properties.ph.ph_bldg_segment is base for rm in rooms)
     assert warm.site.climate.monthly_temps.air_temps.january != -10.0
 
-    # -- Transformed and saved twice, each branch keeps its own segment
-    for branch in (cold_rooms, warm_rooms):
+    # -- Transformed and saved twice, each branch keeps its own segment, values and links
+    for branch, segment, january, dwellings in ((cold_rooms, edited, -10.0, 9), (warm_rooms, warm, None, 6)):
         model = Model("M", [rm.duplicate() for rm in branch])
         model.move(Point3D(10, 0, 0) - Point3D())
-        data = json.loads(json.dumps(Model.from_dict(model.to_dict()).to_dict()))
-        assert len(data["properties"]["ph"]["bldg_segments"]) == 1
-    assert {rm.properties.ph.ph_bldg_segment.identifier for rm in cold_rooms} == {cold.identifier}
+        for _ in range(2):
+            model = Model.from_dict(json.loads(json.dumps(model.to_dict())))
+            restored = [rm.properties.ph.ph_bldg_segment for rm in model.rooms]
+            assert all(seg is restored[0] for seg in restored) and restored[0].is_read_only
+            assert [rm.identifier for rm in model.rooms] == [rm.identifier for rm in branch]
+            assert restored[0].identifier == segment.identifier
+            assert restored[0].num_dwelling_units == dwellings
+            if january is not None:
+                assert restored[0].site.climate.monthly_temps.air_temps.january == january
+
+
+def test_a_reordered_tree_never_gives_two_groups_one_identifier(fake_igh):
+    """A Data Dam holds group A from iteration 1; after a reorder group B solves at iteration 1."""
+    held_rooms, held = _solve(fake_igh, _rooms(1, "A"))
+    fresh_rooms, fresh = _solve(fake_igh, _rooms(1, "B"))
+
+    assert held.identifier != fresh.identifier
+    assert len(Model("M", held_rooms + fresh_rooms).properties.ph.bldg_segments) == 2

@@ -170,7 +170,7 @@ class GHCompo_BuildingSegment(object):
     def co2e_factors(self, _input_list):
         # type: (List[factors.Factor]) -> None
         for factor in _input_list:
-            self._source_energy_factors.add_factor(factor)
+            self._co2e_factors.add_factor(factor)
 
     @property
     def _default_phius_source_energy_factors(self):
@@ -241,6 +241,12 @@ class GHCompo_BuildingSegment(object):
                 )
             )
 
+    def _segment_identifier(self, _rooms):
+        # type: (List[room.Room]) -> str
+        """Name the segment by this component's solve (document, instance, iteration) and its HB Rooms."""
+        members = "\n".join(sorted(rm.identifier for rm in _rooms))
+        return str(uuid5(_SEGMENT_ID_NAMESPACE, "{}\n{}".format(self.IGH.component_solve_key(), members)))
+
     def run(self):
         # type: () -> Tuple[List[room.Room], BldgSegment]
 
@@ -250,10 +256,11 @@ class GHCompo_BuildingSegment(object):
         # -------------------------------------------------------------------------------------
         # -- Create the Building Segment once, read-only, so every output HB Room shares it and
         # -- no later edit on any branch can change it. Its identifier is stable across solves of
-        # -- this component, so a held, stale copy meets its recompute as a conflict, not as a
-        # -- second Building Segment.
+        # -- this component for the same HB Rooms, so a held, stale copy meets its recompute as a
+        # -- conflict, not as a second Building Segment. The HB Rooms are part of it, so a reordered
+        # -- tree can never give two different groups one identifier.
         new_segment = self._create_bldg_segment()
-        new_segment.identifier = str(uuid5(_SEGMENT_ID_NAMESPACE, self.IGH.component_solve_key()))
+        new_segment.identifier = self._segment_identifier(rooms)
         hbph_segment = new_segment.as_read_only()
 
         # -------------------------------------------------------------------------------------

@@ -33,7 +33,7 @@ EM December 21, 2026
         _thermal_bridges: (List[PhThermalBridge]) A list of the new PH Thermal Bridge
             objects to add to the Honeybee Rooms.
             
-        _hb_rooms: (List[float]) A list of the Honeybee Rooms to have the 
+        _hb_rooms: (List[room.Room]) The Honeybee Rooms to have the 
             thermal bridges added. 
             
     Returns:
