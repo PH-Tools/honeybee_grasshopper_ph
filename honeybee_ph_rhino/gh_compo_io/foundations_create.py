@@ -4,6 +4,7 @@
 """GHCompo Interface: HBPH - Create Foundation."""
 
 from copy import copy
+from uuid import UUID, uuid5
 
 try:
     from typing import Any, Dict, Iterable, List, Optional, Type, Union
@@ -36,6 +37,10 @@ try:
     from ph_units import converter, parser
 except ImportError as e:
     raise ImportError("\nFailed to import ph-units:\n\t{}".format(e))
+
+
+# -- Foundation identifiers derive from this namespace and the component's solve key.
+_FOUNDATION_ID_NAMESPACE = UUID("3d6c1f0a-7b2e-4c8d-a5f1-9e0b6d2c4a17")
 
 
 # -----------------------------------------------------------------------------
@@ -431,19 +436,33 @@ class GHCompo_CreateFoundations(object):
 
     def run(self):
         # type: () -> foundations.PhFoundation
-        """Return a new PhFoundation object with attributes based on the user-inputs."""
+        """Return a new PhFoundation object with attributes based on the user-inputs.
+
+        The identifier derives from this component and solve iteration, so a recompute
+        keeps it: it is the same ground interface. If an older copy is held elsewhere
+        (for example by a Data Dam), joining the two raises a conflict instead of
+        silently counting two slabs. A second ground interface needs its own component
+        (or iteration).
+        """
 
         # -- Create the new PhFoundation Object
         hbph_foundation_obj_ = self.create_new_foundation()
-        hbph_foundation_obj_.display_name = self.input_dict["_display_name"]
+        hbph_foundation_obj_.identifier = str(uuid5(_FOUNDATION_ID_NAMESPACE, self.IGH.component_solve_key()))
+        # -- A default name must not change between solves, or an unchanged Foundation would conflict with itself.
+        hbph_foundation_obj_.display_name = self.input_dict.get("_display_name") or "_unnamed_foundation_{}".format(
+            hbph_foundation_obj_.identifier[:8]
+        )
 
         # -- Set all the new PhFoundation Object's attributes from user-inputs
         for attr_name in dir(hbph_foundation_obj_):
             if attr_name.startswith("_"):
                 continue
 
-            # -- Pull out the user-input-value for this attribute
+            # -- Pull out the user-input-value for this attribute. Only a missing value keeps
+            # -- the default: a typed 0 is a value.
             user_input = self.input_dict.get(attr_name, None)
+            if user_input is None or user_input == "":
+                continue
 
             # -- Find the GH-Component's Input Node for the attribute so we can check the unit-conversion (if any)
             target_unit = None
@@ -452,14 +471,13 @@ class GHCompo_CreateFoundations(object):
                 target_unit = gh_compo_input.target_unit
 
             # -- Convert the attribute's user-input-value, if necessary
-            if user_input and target_unit:
+            if target_unit:
                 if isinstance(user_input, (list, tuple, set)):
                     user_input = convert_list_of_inputs(user_input, target_unit)
                 else:
                     user_input = convert_input(user_input, target_unit)
 
             # -- Set the attribute value
-            if user_input:
-                setattr(hbph_foundation_obj_, attr_name, user_input)
+            setattr(hbph_foundation_obj_, attr_name, user_input)
 
         return hbph_foundation_obj_

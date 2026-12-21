@@ -38,14 +38,20 @@ class GHCompo_AddFoundations(object):
 
     def run(self):
         # type: () -> List[room.Room]
+        """Return copies of the HB Rooms with the Foundations attached. The inputs are unchanged.
+
+        Each Foundation is made read-only once, so every output HB Room shares it and no
+        later edit on any branch can change it. A different Foundation under an
+        identifier an HB Room already holds raises an error naming both.
+        """
+        shared = [f.as_read_only() for f in self.foundations if f is not None]
+
         hb_rooms_ = []
         for hb_room in self.hb_rooms:
             new_hb_room = hb_room.duplicate()
-
-            for ph_foundation in self.foundations:
-                room_ph_prop = getattr(new_hb_room.properties, "ph")  # type: RoomPhProperties
+            room_ph_prop = getattr(new_hb_room.properties, "ph")  # type: RoomPhProperties
+            for ph_foundation in shared:
                 room_ph_prop.add_foundation(ph_foundation)
-
             hb_rooms_.append(new_hb_room)
 
         return hb_rooms_
