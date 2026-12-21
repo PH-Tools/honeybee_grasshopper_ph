@@ -3,10 +3,8 @@
 
 """GHCompo Interface: HBPH - Add Mech Systems."""
 
-from copy import copy
-
 try:
-    from typing import Any, List
+    from typing import Any, List, Optional
 except ImportError:
     pass  # IronPython 2.7
 
@@ -32,23 +30,34 @@ class GHCompo_AddMechSystems(object):
         self.supportive_devices = _supportive_devices
         self.hb_rooms = _hb_rooms
 
+    def _shared_ventilation_system(self):
+        # type: () -> Optional[ventilation.PhVentilationSystem]
+        """The input system, read-only once, so every output HB Room shares one object. None keeps each HB Room's own."""
+        if not self.ventilation_system:
+            return None
+        if not self.ventilation_system.ventilation_unit:
+            raise ValueError(
+                "The Ventilation System '{}' has no Ventilator (ERV/HRV), so it cannot serve the HB Rooms {}. "
+                "Connect a Ventilator to its Create Ventilation System component.".format(
+                    self.ventilation_system.display_name, [rm.display_name for rm in self.hb_rooms]
+                )
+            )
+        return self.ventilation_system.as_read_only()
+
     def run(self):
         # type: () -> List[room.Room]
+        # -- Checked before any HB Room is copied: a bad input changes nothing and drops nothing.
+        ventilation_system = self._shared_ventilation_system()
 
         hb_rooms_ = []
         for hb_room in self.hb_rooms:
-            # -- Build up the new HB-HVAC
-            ph_hvac = getattr(hb_room.properties, "ph_hvac")  # type: RoomPhHvacProperties
-            new_hvac = copy(ph_hvac.duplicate())
+            new_room = hb_room.duplicate()
+            new_hvac = getattr(new_room.properties, "ph_hvac")  # type: RoomPhHvacProperties
 
             # ---------------------------------------------------------------------------
-            # -- Fresh-Air Ventilation
-            if self.ventilation_system:
-                if not self.ventilation_system.ventilation_unit:
-                    continue
-
-                # -- Set the new ph-hvac's values to match the PH-Ventilator Inputs, if any
-                new_hvac.set_ventilation_system(self.ventilation_system)
+            # -- Fresh-Air Ventilation. None keeps the HB Room's own system.
+            if ventilation_system:
+                new_hvac.set_ventilation_system(ventilation_system)
 
             # ---------------------------------------------------------------------------
             # -- Space Heating / Cooling
@@ -63,8 +72,6 @@ class GHCompo_AddMechSystems(object):
             for supportive_device in self.supportive_devices:
                 new_hvac.add_supportive_device(supportive_device)
 
-            new_room = hb_room.duplicate()
-            setattr(new_room.properties, "ph_hvac", new_hvac)
             hb_rooms_.append(new_room)
 
         return hb_rooms_

@@ -52,8 +52,14 @@ try:
 except ImportError as e:
     raise ImportError('\nFailed to import honeybee_ph_utils:\n\t{}'.format(e))
 
+import scriptcontext as sc
+import Rhino as rh
+import rhinoscriptsyntax as rs
+import ghpythonlib.components as ghc
+import Grasshopper as gh
+
 try:
-    from honeybee_ph_rhino import gh_compo_io
+    from honeybee_ph_rhino import gh_compo_io, gh_io
 except ImportError as e:
     raise ImportError('\nFailed to import honeybee_ph_rhino:\n\t{}'.format(e))
 
@@ -64,8 +70,12 @@ reload(honeybee_ph_rhino._component_info_)
 ghenv.Component.Name = "HBPH - Create Ventilation System"
 DEV = honeybee_ph_rhino._component_info_.set_component_params(ghenv, dev=False)
 if DEV:
+    reload(gh_io)
     from honeybee_ph_rhino.gh_compo_io.hvac import create_vent_sys as gh_compo_io
     reload(gh_compo_io)
+
+# ------------------------------------------------------------------------------
+IGH = gh_io.IGH( ghdoc, ghenv, sc, rh, rs, ghc, gh )
 
 # ------------------------------------------------------------------------------
 gh_compo_interface = gh_compo_io.GHCompo_CreateVentSystem(
@@ -74,6 +84,7 @@ gh_compo_interface = gh_compo_io.GHCompo_CreateVentSystem(
         vent_unit_,
         duct_01_,
         duct_02_,
+        IGH,
     )
 vent_system_ = gh_compo_interface.run()
 
