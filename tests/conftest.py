@@ -225,6 +225,7 @@ class FakeIGH:
         self.warnings: list[str] = []
         self.errors: list[str] = []
         self.remarks: list[str] = []
+        self.solve_key = "document:component:1"
 
     def warning(self, msg: str) -> None:
         self.warnings.append(str(msg))
@@ -237,6 +238,9 @@ class FakeIGH:
 
     def get_rhino_unit_system_name(self) -> str:
         return self.unit_system
+
+    def component_solve_key(self) -> str:
+        return self.solve_key
 
     def get_rhino_areas_unit_name(self) -> str:
         return "{}2".format(self.unit_system)

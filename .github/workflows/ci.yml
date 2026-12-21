@@ -37,8 +37,19 @@ jobs:
       - name: Install runtime and test dependencies
         run: |
           pip install -r requirements.txt honeybee-radiance "git+https://github.com/PH-Tools/PH_GH_Component_IO.git" pytest
-      - name: Install the integration branch of the sibling repositories
+      - name: Install the matching branch of the sibling repositories
         if: (github.base_ref || github.ref_name) == env.INTEGRATION_BRANCH
-        run: pip install --no-deps --force-reinstall "honeybee-ph @ git+https://github.com/PH-Tools/honeybee_ph@${{ env.INTEGRATION_BRANCH }}" "PHX @ git+https://github.com/PH-Tools/PHX@${{ env.INTEGRATION_BRANCH }}"
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          # -- Prefer the sibling branch named like this PR's head (a phase branch), else the integration branch.
+          sibling_ref() {
+            if [ -n "$HEAD_REF" ] && git ls-remote --exit-code --heads "https://github.com/PH-Tools/$1" "$HEAD_REF" > /dev/null; then
+              echo "$HEAD_REF"
+            else
+              echo "$INTEGRATION_BRANCH"
+            fi
+          }
+          pip install --no-deps --force-reinstall "honeybee-ph @ git+https://github.com/PH-Tools/honeybee_ph@$(sibling_ref honeybee_ph)" "PHX @ git+https://github.com/PH-Tools/PHX@$(sibling_ref PHX)"
       - name: Run pytest
         run: python -m pytest tests/
