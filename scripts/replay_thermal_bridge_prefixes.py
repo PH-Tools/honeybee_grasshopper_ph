@@ -107,6 +107,10 @@ def inspect_case(label, n, starts):
             # Unassigned Rooms start with independent empty collections.
             assert len(p)==3 and all(not runs(r) and runs(r).identifier is None for r in p)
             assert len(q)==1 and len(moved_ids(q))==3
+            # -- Bldg Segment gives every gathered HB Room the whole union, live and after reload.
+            observed, = items(load)
+            for rooms in (items(segment), site.rooms, observed.rooms):
+                assert all(len(runs(r))==len(starts)*3 for r in rooms), [len(runs(r)) for r in rooms]
         else:
             a,b = moved_ids(p),moved_ids(q)
             src = moved_ids(items(segment))
