@@ -3,6 +3,8 @@
 
 """GHCompo Interface: HBPH - Create SHW Heater."""
 
+from uuid import UUID, uuid5
+
 try:
     from typing import Dict, Optional, Type
 except ImportError:
@@ -25,6 +27,9 @@ try:
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_energy_ph:\n\t{}".format(e))
 
+
+# -- Heater identifiers derive from this namespace and the component's solve key.
+_HEATER_ID_NAMESPACE = UUID("9b3e6a1f-0d74-4c25-8f6b-c1a2d5e7f804")
 
 # -----------------------------------------------------------------------------
 # -- Functions for configuring the GH Component input nodes.
@@ -363,11 +368,14 @@ class GHCompo_CreateSHWHeater(object):
 
         heater_class = self._determine_heater_class(heater_type_number)
         heater_ = heater_class()  # type: hot_water_devices.PhHvacHotWaterHeater
+        # -- Stable across recomputes, so an unchanged recompute equals a held copy.
+        heater_.identifier = str(uuid5(_HEATER_ID_NAMESPACE, self.IGH.component_solve_key()))
+        heater_.display_name = heater_.identifier  # -- Not the random default; an input name replaces it
 
-        # -- Set all the attributes.
+        # -- Set all the attributes. A given 0 or False is a value, not a missing input.
         for attr_name in dir(heater_):
             input_val = self.input_dict.get(attr_name, None)
-            if input_val:
+            if input_val is not None and input_val != "":
                 setattr(heater_, attr_name, input_val)
 
         return heater_

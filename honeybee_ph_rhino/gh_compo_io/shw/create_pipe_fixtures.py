@@ -31,6 +31,7 @@ except ImportError as e:
 try:
     from honeybee_ph_rhino import gh_io
     from honeybee_ph_rhino.gh_compo_io import ghio_validators
+    from honeybee_ph_rhino.gh_compo_io.shw._pipe_identifiers import name_pipe_element
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph_rhino:\n\t{}".format(e))
 
@@ -132,7 +133,7 @@ class GHCompo_CreateSHWFixturePipes(object):
             fixture_data.append(
                 {
                     "IGH": self.IGH,
-                    "display_name": clean_get(self.display_name, i, "_unnamed_fixture_"),
+                    "display_name": clean_get(self.display_name, i, "_unnamed_fixture_") or "_unnamed_fixture_",
                     "pipe_material": input_to_int(clean_get(self.pipe_material, i, "2")),
                     "pipe_diameter_mm": clean_get(self.pipe_diameter_mm, i, "12.7 MM"),
                     "geometry": self.geometry[i],
@@ -146,8 +147,8 @@ class GHCompo_CreateSHWFixturePipes(object):
         # type: () -> List[hot_water_piping.PhHvacPipeElement]
         dhw_fixture_piping_ = []
 
-        for fixture_data in self.collect_fixture_data():
-            fixture_pipe_builder = _FixturePipeBuilder(**fixture_data)
-            dhw_fixture_piping_.append(fixture_pipe_builder.create_hbph_dhw_fixture_pipe())
+        for i, fixture_data in enumerate(self.collect_fixture_data()):
+            fixture_pipe = _FixturePipeBuilder(**fixture_data).create_hbph_dhw_fixture_pipe()
+            dhw_fixture_piping_.append(name_pipe_element(fixture_pipe, self.IGH, "fixture:{}".format(i)))
 
         return dhw_fixture_piping_

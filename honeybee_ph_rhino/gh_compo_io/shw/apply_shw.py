@@ -75,6 +75,9 @@ class GHCompo_ApplySHWSys(object):
         if self.ph_hvac_hot_water_system is None:
             return self.hb_rooms
 
+        # -- Read-only once, so every HB Room shares one object (the input stays editable).
+        hot_water_system = self.ph_hvac_hot_water_system.as_read_only()
+
         hb_rooms_ = []  # type: List[room.Room]
         for room in self.hb_rooms:
             new_room = room.duplicate()  # type: room.Room
@@ -86,7 +89,7 @@ class GHCompo_ApplySHWSys(object):
 
             # -- Set the new PH-HVAC Hot Water System (equipment)
             ph_hvac_props = getattr(new_room.properties, "ph_hvac")  # type: RoomPhHvacProperties
-            ph_hvac_props.set_hot_water_system(self.ph_hvac_hot_water_system)
+            ph_hvac_props.set_hot_water_system(hot_water_system)
             hb_rooms_.append(new_room)
 
         return hb_rooms_

@@ -3,6 +3,8 @@
 
 """GHCompo Interface: HBPH - Create SHW System."""
 
+from uuid import UUID, uuid5
+
 try:
     from typing import List, Optional, Union
 except ImportError:
@@ -30,6 +32,10 @@ except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph_rhino:\n\t{}".format(e))
 
 
+# -- System identifiers derive from this namespace and the component's solve key.
+_SYSTEM_ID_NAMESPACE = UUID("e8a35c72-41f9-4b06-9d2e-7c5b0a18f4d3")
+
+
 class GHCompo_CreateSHWSystem(object):
     """Interface for collect and clean SHW System user-inputs."""
 
@@ -52,7 +58,7 @@ class GHCompo_CreateSHWSystem(object):
     ):
         # type: (gh_io.IGH, str, Optional[hot_water_devices.PhHvacHotWaterTank], Optional[hot_water_devices.PhHvacHotWaterTank], Optional[hot_water_devices.PhHvacHotWaterTank], Optional[hot_water_devices.PhHvacHotWaterTank], List, List, Optional[int], List) -> None
         self.IGH = _IGH
-        self.display_name = display_name
+        self.display_name = display_name or "SHW System"  # -- The validator's own default is random
         self.tank_1 = tank_1
         self.tank_2 = tank_2
         self.buffer_tank = buffer_tank
@@ -64,8 +70,13 @@ class GHCompo_CreateSHWSystem(object):
 
     def run(self):
         # type: () -> hot_water_system.PhHotWaterSystem
-        """Create a new PH-HVAC Hot Water System object."""
+        """Create a new PH-HVAC Hot Water System object.
+
+        The system owns copies of its tanks, heaters and pipes, so the inputs stay unchanged.
+        """
         ph_hvac_hw_sys = hot_water_system.PhHotWaterSystem()
+        # -- Stable across recomputes, so an unchanged recompute equals a held copy.
+        ph_hvac_hw_sys.identifier = str(uuid5(_SYSTEM_ID_NAMESPACE, self.IGH.component_solve_key()))
 
         # -- Basic Attributes
         ph_hvac_hw_sys.display_name = self.display_name
@@ -73,22 +84,23 @@ class GHCompo_CreateSHWSystem(object):
 
         # -- Add any Tanks
         if self.tank_1:
-            ph_hvac_hw_sys.tank_1 = self.tank_1
+            ph_hvac_hw_sys.tank_1 = self.tank_1.duplicate()
         if self.tank_2:
-            ph_hvac_hw_sys.tank_2 = self.tank_2
+            ph_hvac_hw_sys.tank_2 = self.tank_2.duplicate()
         if self.buffer_tank:
-            ph_hvac_hw_sys.tank_buffer = self.buffer_tank
+            ph_hvac_hw_sys.tank_buffer = self.buffer_tank.duplicate()
         if self.solar_tank:
-            ph_hvac_hw_sys.tank_solar = self.solar_tank
+            ph_hvac_hw_sys.tank_solar = self.solar_tank.duplicate()
 
         # -- Add any Heaters
         for heater in self.heaters:
-            ph_hvac_hw_sys.add_heater(heater)
+            if heater:
+                ph_hvac_hw_sys.add_heater(heater.duplicate())
 
         # -- Add any Piping
         for distribution_piping in self.distribution_piping:
-            ph_hvac_hw_sys.add_distribution_piping(distribution_piping)
+            ph_hvac_hw_sys.add_distribution_piping(distribution_piping.duplicate())
         for recirc_piping in self.recirc_piping:
-            ph_hvac_hw_sys.add_recirc_piping(recirc_piping)
+            ph_hvac_hw_sys.add_recirc_piping(recirc_piping.duplicate())
 
         return ph_hvac_hw_sys

@@ -31,6 +31,7 @@ except ImportError as e:
 try:
     from honeybee_ph_rhino import gh_io
     from honeybee_ph_rhino.gh_compo_io import ghio_validators
+    from honeybee_ph_rhino.gh_compo_io.shw._pipe_identifiers import name_pipe_element
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph_rhino:\n\t{}".format(e))
 
@@ -160,7 +161,7 @@ class GHCompo_CreateSHWRecircPipes(object):
                 {
                     "IGH": self.IGH,
                     "_geometry": clean_get(self.geometry, i),
-                    "_name": clean_get(self.name, i, "_unnamed_"),
+                    "_name": clean_get(self.name, i, "_unnamed_") or "_unnamed_",
                     "_diameter_mm": clean_get(self.diameter_mm, i, "25.4 MM"),
                     "_insul_thickness_mm": clean_get(self.insul_thickness_mm, i, "25.4 MM"),
                     "_insul_conductivity": clean_get(self.insul_conductivity, i, "0.04 W/MK"),
@@ -175,8 +176,8 @@ class GHCompo_CreateSHWRecircPipes(object):
     def run(self):
         # type: () -> List[hot_water_piping.PhHvacPipeElement]
         dhw_recirc_piping_ = []
-        for d in self.collection_input_data():
-            recirc_pipe_builder = _RecircPipeBuilder(**d)
-            dhw_recirc_piping_.append(recirc_pipe_builder.create_hbph_dhw_recirc_pipe())
+        for i, d in enumerate(self.collection_input_data()):
+            recirc_pipe = _RecircPipeBuilder(**d).create_hbph_dhw_recirc_pipe()
+            dhw_recirc_piping_.append(name_pipe_element(recirc_pipe, self.IGH, "recirc:{}".format(i)))
 
         return dhw_recirc_piping_
