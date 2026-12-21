@@ -118,7 +118,7 @@ def replay(doc, folder):
             upstream.Add(goo.Value)
         scope.SetVariable("upstream", upstream)
         engine.Execute("import json\n" + CHECK, scope)
-        print("PASS | typed slab U-value {} | one read-only Foundation on 4 HB Rooms through HB Model, Move, file".format(text))
+        print("PASS | typed slab U-value {} | one shared Foundation on 4 HB Rooms, Model, Move, file".format(text))
     assert len(set(identifiers)) == 1, identifiers
     print("PASS | Create Foundation kept its identifier across 3 recomputes")
 
