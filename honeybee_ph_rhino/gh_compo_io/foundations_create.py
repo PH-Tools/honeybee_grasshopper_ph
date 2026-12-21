@@ -399,7 +399,7 @@ class GHCompo_CreateFoundations(object):
             self.IGH.warning(msg)
             return 5
 
-        return int(self._foundation_type)
+        return input_to_int(self._foundation_type)
 
     @foundation_type_number.setter
     def foundation_type_number(self, _in):
@@ -441,17 +441,18 @@ class GHCompo_CreateFoundations(object):
         The identifier derives from this component and solve iteration, so a recompute
         keeps it: it is the same ground interface. If an older copy is held elsewhere
         (for example by a Data Dam), joining the two raises a conflict instead of
-        silently counting two slabs. A second ground interface needs its own component
-        (or iteration).
+        silently counting two slabs. A second ground interface needs its own Create
+        Foundation component.
         """
 
         # -- Create the new PhFoundation Object
         hbph_foundation_obj_ = self.create_new_foundation()
         hbph_foundation_obj_.identifier = str(uuid5(_FOUNDATION_ID_NAMESPACE, self.IGH.component_solve_key()))
         # -- A default name must not change between solves, or an unchanged Foundation would conflict with itself.
-        hbph_foundation_obj_.display_name = self.input_dict.get("_display_name") or "_unnamed_foundation_{}".format(
-            hbph_foundation_obj_.identifier[:8]
-        )
+        name = self.input_dict.get("_display_name")
+        if name is None or name == "":
+            name = "_unnamed_foundation_{}".format(hbph_foundation_obj_.identifier[:8])
+        hbph_foundation_obj_.display_name = name
 
         # -- Set all the new PhFoundation Object's attributes from user-inputs
         for attr_name in dir(hbph_foundation_obj_):

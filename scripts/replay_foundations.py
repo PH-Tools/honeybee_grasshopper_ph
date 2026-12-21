@@ -55,7 +55,7 @@ for x in (m, b, loaded):
     assert len(per) == 4 and all(len(p) == 1 and p[0] is per[0][0] for p in per), per
     f = per[0][0]
     assert f.is_read_only and f.identifier == ident, (f.identifier, ident)
-    assert (f.floor_slab_area_m2, f.floor_slab_exposed_perimeter_m, f.floor_slab_u_value) == (area, 40.0, 0.12)
+    assert (f.floor_slab_area_m2, f.floor_slab_exposed_perimeter_m, f.floor_slab_u_value) == (100.0, 40.0, u_value)
     assert len(x.properties.ph.foundations) == 1
 assert held(m)[0][0] is held(b)[0][0]  # -- HB Move keeps the shared Foundation
 assert all(r.properties.ph.ph_foundations == [] for r in upstream)  # -- Add Thermal Bridges output unchanged
@@ -98,26 +98,27 @@ def replay(doc, folder):
     engine, scope = tb.isolated_engine()
     for component in scripts + [create, add]:
         tb.bind(component, engine)
-    for name, value in (("floor_slab_exposed_perimeter_m", "40"), ("floor_slab_u_value", "0.12")):
+    for name, value in (("floor_slab_exposed_perimeter_m", "40"), ("floor_slab_area_m2", "100")):
         set_text(port(create.Params.Input, name), value)
-    area = port(create.Params.Input, "floor_slab_area_m2")
+    # -- The slab U-value defaults to None, so a typed 0 the old worker dropped is visible.
+    u_value = port(create.Params.Input, "floor_slab_u_value")
 
     identifiers = []
-    for i, (text, value) in enumerate((("0", 0.0), ("100", 100.0), ("0", 0.0))):
-        set_text(area, text)
+    for i, (text, value) in enumerate((("0", 0.0), ("0.12", 0.12), ("0", 0.0))):
+        set_text(u_value, text)
         tb.solve(doc, full=i == 0)  # -- First on the worktree packages everywhere, then partial solves
         tb.read_models(nodes, scope)
         scope.SetVariable("created", list(create.Params.Output)[-1].VolatileData.get_Branch(0)[0].Value)
         identifiers.append(str(engine.Execute("created.identifier", scope)))
         scope.SetVariable("ident", identifiers[-1])
-        scope.SetVariable("area", value)
+        scope.SetVariable("u_value", value)
         scope.SetVariable("path", str(path))
         upstream = tb.List[tb.System.Object]()  # -- A .NET list: a Python list would cross into IronPython as a proxy
         for goo in add_tb.Params.Output[1].VolatileData.AllData(True):
             upstream.Add(goo.Value)
         scope.SetVariable("upstream", upstream)
         engine.Execute("import json\n" + CHECK, scope)
-        print("PASS | typed area {} | one read-only Foundation on 4 HB Rooms through HB Model, Move, file".format(text))
+        print("PASS | typed slab U-value {} | one read-only Foundation on 4 HB Rooms through HB Model, Move, file".format(text))
     assert len(set(identifiers)) == 1, identifiers
     print("PASS | Create Foundation kept its identifier across 3 recomputes")
 
@@ -135,7 +136,7 @@ def replay(doc, folder):
     tb.solve(doc)
     mode.SetValue(dam, tb.System.Enum.Parse(mode.PropertyType, "Never"))
     before = path.read_bytes()
-    set_text(area, "100")
+    set_text(u_value, "0.12")
     doc.NewSolution(False)
     errors = [str(e) for o in doc.Objects for e in o.RuntimeMessages(GH_RuntimeMessageLevel.Error)]
     assert any("share the identifier" in e for e in errors), errors

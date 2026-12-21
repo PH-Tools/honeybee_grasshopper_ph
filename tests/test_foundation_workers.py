@@ -65,8 +65,18 @@ def test_the_identifier_is_stable_across_solves_and_distinct_per_component_or_it
     assert _create(fake_igh, "3").identifier != first.identifier
 
 
+def test_documented_type_labels_and_a_zero_name_are_accepted(fake_igh):
+    slab = _create(fake_igh, "3-Slab on Grade", _display_name=0.0)
+    assert isinstance(slab, foundations.PhSlabOnGrade) and slab.display_name == "0.0"
+
+
 # ---------------------------------------------------------------------------------------------------------------------
 # -- Add Foundations
+
+
+def test_an_input_that_is_not_a_foundation_is_refused_by_name(fake_igh):
+    with pytest.raises(TypeError, match="PhFoundation"):
+        GHCompo_AddFoundations(fake_igh, ["slab"], _rooms(1)).run()
 
 
 def test_every_output_room_shares_one_read_only_foundation_and_inputs_stay_unchanged(fake_igh):

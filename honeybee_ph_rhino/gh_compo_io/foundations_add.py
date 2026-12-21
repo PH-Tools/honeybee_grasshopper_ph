@@ -24,7 +24,7 @@ except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph:\n\t{}".format(e))
 
 try:
-    from honeybee_ph.foundations import PhFoundation
+    from honeybee_ph.foundations import PhFoundation, check_foundation_identifier
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph:\n\t{}".format(e))
 
@@ -44,7 +44,11 @@ class GHCompo_AddFoundations(object):
         later edit on any branch can change it. A different Foundation under an
         identifier an HB Room already holds raises an error naming both.
         """
-        shared = [f.as_read_only() for f in self.foundations if f is not None]
+        shared = []
+        for foundation in self.foundations:
+            if foundation is not None:
+                check_foundation_identifier(foundation)  # -- Names the expected type, and a missing identifier
+                shared.append(foundation.as_read_only())
 
         hb_rooms_ = []
         for hb_room in self.hb_rooms:
