@@ -137,8 +137,8 @@ class _TrunkPipeBuilder(object):
         # -- Add the Branch piping
         for hbph_branch in self.dhw_branches:
             if hasattr(hbph_branch, "fixtures"):
-                # -- Its a branch, so just add it to the trunk
-                hbph_obj.add_branch(hbph_branch)
+                # -- A copy of the Branch: a bare fixture added below must never change the caller's.
+                hbph_obj.add_branch(hbph_branch.duplicate())
             else:
                 hbph_fixture = hbph_branch
                 if len(hbph_obj.branches) == 0:

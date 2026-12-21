@@ -179,3 +179,53 @@ def test_apply_without_a_system_returns_the_hb_rooms_unchanged():
     rooms = _rooms(2)
 
     assert GHCompo_ApplySHWSys(None, rooms).run() is rooms
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# -- Review round 1
+
+
+def test_an_unnamed_system_has_the_same_name_on_every_recompute(fake_igh):
+    build = lambda: GHCompo_CreateSHWSystem(fake_igh, None, None, None, None, None, [], [], 2, []).run()
+
+    assert build().durable_dict() == build().durable_dict()
+
+
+def test_pipe_segment_identifiers_follow_geometry_not_dict_order(fake_igh):
+    from honeybee_phhvac.hot_water_piping import PhHvacPipeElement, PhHvacPipeSegment
+
+    from honeybee_ph_rhino.gh_compo_io.shw._pipe_identifiers import name_pipe_element
+
+    def element(order):
+        e = PhHvacPipeElement()
+        for y in order:
+            e.add_segment(PhHvacPipeSegment(_line(1.0, y)))
+        return name_pipe_element(e, fake_igh, "fixture:0")
+
+    assert element([0, 1, 2]).to_dict() == element([2, 0, 1]).to_dict()
+
+
+def test_a_bare_fixture_never_joins_the_callers_branch(fake_igh):
+    branches = _branches(fake_igh, _fixtures(fake_igh, 2))
+    bare = _fixtures(fake_igh, 1)
+    inputs = branches + bare
+
+    _trunks(fake_igh, inputs)
+    _trunks(fake_igh, inputs)
+
+    assert len(branches[0].fixtures) == 2
+
+
+def test_fixtures_or_branches_given_straight_to_the_system_are_stable(fake_igh):
+    build = lambda: GHCompo_CreateSHWSystem(
+        fake_igh, "DHW", None, None, None, None, [], _fixtures(fake_igh, 2), None, []
+    ).run()
+
+    assert build().durable_dict() == build().durable_dict()
+
+
+def test_a_tank_keeps_given_zeros(fake_igh):
+    tank = GHCompo_CreateSHWTank(0, "T", None, None, 0.0, None, 0.0, None, 0.0, None, fake_igh).run()
+
+    assert str(tank.tank_type).startswith("0")
+    assert (tank.standby_losses, tank.standby_fraction, tank.room_temp) == (0.0, 0.0, 0.0)

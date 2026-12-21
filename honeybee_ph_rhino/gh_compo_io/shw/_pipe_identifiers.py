@@ -26,6 +26,12 @@ def pipe_identifier(_IGH, _key):
     return str(uuid5(_PIPE_ID_NAMESPACE, "{}:{}".format(_IGH.component_solve_key(), _key)))
 
 
+def _geometry_key(_segment):
+    # type: (hot_water_piping.PhHvacPipeSegment) -> tuple
+    p, v = _segment.geometry.p, _segment.geometry.v
+    return (p.x, p.y, p.z, v.x, v.y, v.z)
+
+
 def name_pipe_element(_element, _IGH, _key):
     # type: (hot_water_piping.PhHvacPipeElement, Any, str) -> hot_water_piping.PhHvacPipeElement
     """Give a Pipe Element and each of its segments identifiers derived from the solve and _key.
@@ -35,7 +41,8 @@ def name_pipe_element(_element, _IGH, _key):
     if _element.display_name == _element.identifier:
         _element.display_name = pipe_identifier(_IGH, _key)
     _element.identifier = pipe_identifier(_IGH, _key)
-    segments = _element.segments
+    # -- In geometry order: IronPython 2.7 dicts (which hold the segments) have no stable order.
+    segments = sorted(_element.segments, key=_geometry_key)
     _element.clear_segments()
     for j, segment in enumerate(segments):
         segment.identifier = pipe_identifier(_IGH, "{}:segment:{}".format(_key, j))

@@ -58,7 +58,7 @@ class GHCompo_CreateSHWSystem(object):
     ):
         # type: (gh_io.IGH, str, Optional[hot_water_devices.PhHvacHotWaterTank], Optional[hot_water_devices.PhHvacHotWaterTank], Optional[hot_water_devices.PhHvacHotWaterTank], Optional[hot_water_devices.PhHvacHotWaterTank], List, List, Optional[int], List) -> None
         self.IGH = _IGH
-        self.display_name = display_name
+        self.display_name = display_name or "SHW System"  # -- The validator's own default is random
         self.tank_1 = tank_1
         self.tank_2 = tank_2
         self.buffer_tank = buffer_tank
