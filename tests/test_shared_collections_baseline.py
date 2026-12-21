@@ -1,9 +1,11 @@
 # -*- coding: utf-8 -*-
 """v1 failures that shared collections v2 must fix, recorded before any change.
 
-Each test states the intended v2 behavior and is marked ``xfail(strict=True)``
-against the phase that owns the fix. When that phase lands, the test passes,
-strict xfail fails the run, and the phase removes the marker.
+Each test raises ``KnownV1Failure`` only when it observes the exact v1 defect,
+then asserts the intended v2 behavior. The marker ``xfail(strict=True,
+raises=KnownV1Failure)`` names the phase that owns the fix. Any other failure
+fails the run, and when the phase lands the test passes, strict xfail fails
+the run, and the phase removes the marker.
 
 Umbrella: https://github.com/PH-Tools/honeybee_ph/issues/199
 """
@@ -21,6 +23,10 @@ from honeybee_ph_rhino.gh_compo_io.building_segment import GHCompo_BuildingSegme
 from honeybee_ph_rhino.gh_compo_io.tb_add import GHCompo_AddTBs
 
 
+class KnownV1Failure(Exception):
+    """The test observed the documented v1 defect, and nothing else."""
+
+
 def _run(identifier: str, y: float) -> PhThermalBridge:
     run = PhThermalBridge(identifier, LineSegment3D.from_end_points(Point3D(0, y, 0), Point3D(3, y, 0)))
     run.psi_value = 0.10
@@ -36,7 +42,7 @@ def _segment(igh, rooms):
 
 @pytest.mark.xfail(
     strict=True,
-    raises=ValueError,
+    raises=KnownV1Failure,
     reason="v1: a run added to one Room after Bldg Segment conflicts with its sibling (GH #118). Fixed in phase 01.",
 )
 def test_subset_addition_after_bldg_segment_saves_both_memberships(fake_igh) -> None:
@@ -47,9 +53,15 @@ def test_subset_addition_after_bldg_segment_saves_both_memberships(fake_igh) -> 
     (room_a,) = GHCompo_AddTBs([room_a], [_run("R1", 0)]).run()
     room_a, room_b = _segment(fake_igh, [room_a, room_b])
     (room_b,) = GHCompo_AddTBs([room_b], [_run("R2", 1)]).run()
-
     model = Model("baseline", [room_a, room_b])
-    model.properties.ph.to_dict()  # v1 raises the segment conflict here; Honeybee re-wraps it as Exception.
+
+    # -- Ask the PH extension directly: Honeybee re-wraps extension errors as a bare Exception.
+    try:
+        model.properties.ph.to_dict()
+    except ValueError as error:
+        if "Conflicting BldgSegment objects share identifier" in str(error):
+            raise KnownV1Failure(str(error))
+        raise
 
     reloaded = Model.from_dict(model.to_dict())
     runs = {r.identifier: set(r.properties.ph.thermal_bridges) for r in reloaded.rooms}
