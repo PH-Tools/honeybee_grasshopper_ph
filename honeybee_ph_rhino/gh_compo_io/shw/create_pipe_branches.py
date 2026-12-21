@@ -31,6 +31,7 @@ except ImportError as e:
 try:
     from honeybee_ph_rhino import gh_io
     from honeybee_ph_rhino.gh_compo_io import ghio_validators
+    from honeybee_ph_rhino.gh_compo_io.shw._pipe_identifiers import name_pipe_element, pipe_identifier
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph_rhino:\n\t{}".format(e))
 
@@ -174,8 +175,10 @@ class GHCompo_CreateSHWBranchPipes(object):
         # type: () -> List[hot_water_piping.PhHvacPipeElement]
         dhw_branch_piping_ = []
 
-        for branch_data in self.collect_branch_data():
-            branch_pipe_builder = _BranchPipeBuilder(**branch_data)
-            dhw_branch_piping_.append(branch_pipe_builder.create_hbph_dhw_branch_pipe())
+        for i, branch_data in enumerate(self.collect_branch_data()):
+            branch = _BranchPipeBuilder(**branch_data).create_hbph_dhw_branch_pipe()
+            branch.identifier = pipe_identifier(self.IGH, "branch:{}".format(i))
+            name_pipe_element(branch.pipe_element, self.IGH, "branch:{}:element".format(i))
+            dhw_branch_piping_.append(branch)
 
         return dhw_branch_piping_

@@ -31,6 +31,7 @@ except ImportError as e:
 try:
     from honeybee_ph_rhino import gh_io
     from honeybee_ph_rhino.gh_compo_io import ghio_validators
+    from honeybee_ph_rhino.gh_compo_io.shw._pipe_identifiers import name_pipe_element, pipe_identifier
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph_rhino:\n\t{}".format(e))
 
@@ -57,9 +58,11 @@ class _TrunkPipeBuilder(object):
         pipe_diameter_mm,
         geometry,
         water_temp_c,
+        index=0,
     ):
-        # type: (gh_io.IGH, List, int, str, bool, int, int, Union[Polyline3D, LineSegment3D], float) -> None
+        # type: (gh_io.IGH, List, int, str, bool, int, int, Union[Polyline3D, LineSegment3D], float, int) -> None
         self.IGH = IGH
+        self.index = index  # -- This Trunk's place in the component's solve
         self.dhw_branches = dhw_branches
         self.multiplier = multiplier
         self.display_name = display_name
@@ -111,6 +114,7 @@ class _TrunkPipeBuilder(object):
 
         # -- Build the new PH-Trunk
         hbph_obj = hot_water_piping.PhHvacPipeTrunk()
+        hbph_obj.identifier = pipe_identifier(self.IGH, "trunk:{}".format(self.index))
         hbph_obj.display_name = self.display_name
         hbph_obj.multiplier = self.multiplier
         hbph_obj.demand_recirculation = self.demand_recirculation
@@ -140,6 +144,8 @@ class _TrunkPipeBuilder(object):
                 if len(hbph_obj.branches) == 0:
                     # -- Create a new branch, and add the input as a fixture
                     new_branch = hot_water_piping.PhHvacPipeBranch()
+                    new_branch.identifier = pipe_identifier(self.IGH, "trunk:{}:branch".format(self.index))
+                    name_pipe_element(new_branch.pipe_element, self.IGH, "trunk:{}:branch:element".format(self.index))
                     new_branch.display_name = self.display_name
                     new_branch.add_fixture(hbph_fixture)
                     hbph_obj.add_branch(new_branch)
@@ -147,6 +153,7 @@ class _TrunkPipeBuilder(object):
                     # -- Host the fixture on the existing branch
                     hbph_obj.branches[0].add_fixture(hbph_fixture)
 
+        name_pipe_element(hbph_obj.pipe_element, self.IGH, "trunk:{}:element".format(self.index))
         return hbph_obj
 
 
@@ -192,6 +199,7 @@ class GHCompo_CreateSHWTrunkPipes(object):
                     "pipe_diameter_mm": clean_get(self.pipe_diameter_mm, i, "12.7 MM"),
                     "geometry": self.geometry[i],
                     "water_temp_c": clean_get(self.water_temp_c, i, "60 C"),
+                    "index": i,
                 }
             )
 

@@ -3,10 +3,15 @@
 
 """GHCompo Interface: HBPH - Create SHW Tank."""
 
+from uuid import UUID, uuid5
+
 try:
     from honeybee_phhvac import hot_water_devices
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_phhvac:\n\t{}".format(e))
+
+# -- Tank identifiers derive from this namespace and the component's solve key.
+_TANK_ID_NAMESPACE = UUID("6f1d2b84-5c3e-4a97-b0d8-2e9c7a4f1b36")
 
 
 class GHCompo_CreateSHWTank(object):
@@ -22,7 +27,10 @@ class GHCompo_CreateSHWTank(object):
         _in_conditioned_space,
         _location_temp,
         _water_temp,
+        _IGH=None,
     ):
+        """_IGH is optional, last, so saved canvases that call without it still run (a new identifier each solve)."""
+        self.IGH = _IGH
         self.tank_type = _tank_type
         self.display_name = _display_name_
         self.quantity = _quantity
@@ -37,6 +45,9 @@ class GHCompo_CreateSHWTank(object):
     def run(self):
         # Create Storage Tank
         storage_tank = hot_water_devices.PhHvacHotWaterTank()
+        if self.IGH is not None:
+            # -- Stable across recomputes, so an unchanged recompute equals a held copy.
+            storage_tank.identifier = str(uuid5(_TANK_ID_NAMESPACE, self.IGH.component_solve_key()))
 
         storage_tank.tank_type = self.tank_type or storage_tank.tank_type
         storage_tank.display_name = self.display_name or storage_tank.display_name
