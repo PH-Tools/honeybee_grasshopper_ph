@@ -3,6 +3,8 @@
 
 """GHCompo Interface: HBPH - Bldg Segment."""
 
+from uuid import UUID, uuid5
+
 try:
     from typing import Any, List, Optional, Tuple
 except ImportError:
@@ -42,6 +44,10 @@ try:
     from honeybee_ph_utils.input_tools import input_to_int
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph_utils:\n\t{}".format(e))
+
+
+# -- Never change: a segment's identifier is derived from this and the component's solve key.
+_SEGMENT_ID_NAMESPACE = UUID("8b3f0c52-6a3e-4d0e-9f7a-2c1d5e4b9a60")
 
 
 class _SetPoints(object):
@@ -218,17 +224,41 @@ class GHCompo_BuildingSegment(object):
 
         return obj
 
+    def _check_each_room_given_once(self, _rooms):
+        # type: (List[room.Room]) -> None
+        """Raise if an HB Room identifier repeats: its copies would reach the HB Model as two HB Rooms."""
+        seen = set()
+        repeated = []
+        for rm in _rooms:
+            if rm.identifier in seen and rm.identifier not in repeated:
+                repeated.append(rm.identifier)
+            seen.add(rm.identifier)
+        if repeated:
+            raise ValueError(
+                "Each HB Room can join a Building Segment once, but these HB Rooms are input more than once: "
+                "{}. Remove the repeats, or give copies of an HB Room their own prefix (HB Move).".format(
+                    ", ".join("'{}'".format(r) for r in repeated)
+                )
+            )
+
     def run(self):
         # type: () -> Tuple[List[room.Room], BldgSegment]
 
+        rooms = [rm for rm in self.hb_rooms if rm]
+        self._check_each_room_given_once(rooms)
+
         # -------------------------------------------------------------------------------------
-        # -- Create the actual HBPH Building Segment Object
-        hbph_segment = self._create_bldg_segment()
+        # -- Create the Building Segment once, read-only, so every output HB Room shares it and
+        # -- no later edit on any branch can change it. Its identifier is stable across solves of
+        # -- this component, so a held, stale copy meets its recompute as a conflict, not as a
+        # -- second Building Segment.
+        new_segment = self._create_bldg_segment()
+        new_segment.identifier = str(uuid5(_SEGMENT_ID_NAMESPACE, self.IGH.component_solve_key()))
+        hbph_segment = new_segment.as_read_only()
 
         # -------------------------------------------------------------------------------------
         # -- Every HB Room in the segment gets every Thermal Bridge on any of the input HB Rooms,
         # -- as one shared collection. Raises if two different runs share an identifier.
-        rooms = [rm for rm in self.hb_rooms if rm]
         segment_thermal_bridges = ThermalBridgeCollection.for_rooms(rooms)
 
         # -------------------------------------------------------------------------------------

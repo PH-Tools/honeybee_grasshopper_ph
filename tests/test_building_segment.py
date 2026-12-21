@@ -12,6 +12,7 @@ from honeybee_ph.properties.room import RoomPhProperties
 from honeybee_ph.site import Site
 from honeybee_ph.thermal_bridge_collection import ThermalBridgeCollection
 from honeybee_ph_standards.sourcefactors.factors import Factor
+from honeybee_ph_utils.read_only import is_read_only
 from ladybug_geometry.geometry3d.line import LineSegment3D
 from ladybug_geometry.geometry3d.pointvector import Point3D
 
@@ -68,22 +69,31 @@ def test_building_segment_run_populates_all_fields_and_round_trips(fake_igh) -> 
     assert rooms_out[0] is not hb_room
     room_ph: RoomPhProperties = rooms_out[0].properties.ph
     assert room_ph.ph_bldg_segment is seg_out
+    assert seg_out.is_read_only and not is_read_only(site)
 
     assert seg_out.display_name == "Tower_A"
     assert seg_out.num_floor_levels == 4
     assert seg_out.num_dwelling_units == 24
-    assert seg_out.site is site
+    # -- A read-only copy: the upstream input stays editable and unshared
+    assert seg_out.site is not site and seg_out.site.to_dict() == site.to_dict()
     assert _factor_value(seg_out.source_energy_factors, "ELECTRICITY_MIX") == 2.55
     assert _factor_value(seg_out.co2e_factors, "ELECTRICITY_MIX") == 312.5
-    assert seg_out.phius_certification is phius_cert
-    assert seg_out.phi_certification is phi_cert
+    # -- A read-only copy: the upstream input stays editable and unshared
+    assert (
+        seg_out.phius_certification is not phius_cert and seg_out.phius_certification.to_dict() == phius_cert.to_dict()
+    )
+    # -- A read-only copy: the upstream input stays editable and unshared
+    assert seg_out.phi_certification is not phi_cert and seg_out.phi_certification.to_dict() == phi_cert.to_dict()
     assert seg_out.mech_room_temp == 18.0
     assert seg_out.non_combustible_materials is True
     assert seg_out.set_points.winter == 20.0
     assert seg_out.set_points.summer == 25.0
     assert seg_out.set_points.mechanical_cooling is True
     assert seg_out.wind_exposure_type.number == 2
-    assert seg_out.summer_ventilation is summer_vent
+    # -- A read-only copy: the upstream input stays editable and unshared
+    assert (
+        seg_out.summer_ventilation is not summer_vent and seg_out.summer_ventilation.to_dict() == summer_vent.to_dict()
+    )
     assert tb.identifier in room_ph.thermal_bridges
 
     restored = BldgSegment.from_dict(seg_out.to_dict())
