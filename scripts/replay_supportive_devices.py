@@ -5,8 +5,8 @@
 
 Shared collections v2, phase 07 (PH-Tools/honeybee_ph#217). The worktree's Create Supportive Device,
 Add Mech Supportive Devices and Add Mech Systems user objects are placed into the Thermal Bridges
-fixture, between Add Thermal Bridges and Bldg Segment. Both 'Add' components receive the same device,
-which must stay one device. Every component then runs the worktree packages in a private IronPython
+fixture, between Add Thermal Bridges and Bldg Segment. Both 'Add' components receive the same device
+(which must stay one device), then each one alone. Every component then runs the worktree packages in a private IronPython
 engine (see replay_thermal_bridges.py). Run it only in a disposable Rhino with one empty, unsaved
 document in metres and no Grasshopper definitions open.
 """
@@ -95,8 +95,16 @@ def replay(doc, folder):
         tb.bind(component, engine)
 
     identifiers = []
-    for i, (text, value) in enumerate((("10", 10.0), ("50", 50.0), ("10", 10.0))):
+    device = list(create.Params.Output)[-1]
+    cases = (("10", 10.0, (add, mech)), ("50", 50.0, (add,)), ("10", 10.0, (mech,)))
+    for i, (text, value, adders) in enumerate(cases):
         pv.set_text(watts, text)
+        for component in (add, mech):
+            devices = pv.port(component.Params.Input, "_supportive_devices")
+            devices.RemoveAllSources()
+            if component in adders:
+                devices.AddSource(device)
+            devices.ExpireSolution(False)
         tb.solve(doc, full=i == 0)  # -- First on the worktree packages everywhere, then partial solves
         (path,) = Path(folder).glob("*.hbjson")
         tb.read_models(nodes, scope)
@@ -111,8 +119,8 @@ def replay(doc, folder):
         scope.SetVariable("upstream", upstream)
         pv.run_check(engine, scope)
         print(
-            "PASS | 2 x {} W | added by both components, one shared device on 4 HB Rooms, Model, Move, file".format(
-                text
+            "PASS | 2 x {} W | added by {} | one shared device on 4 HB Rooms, Model, Move, file".format(
+                text, " and ".join(c.Name for c in adders)
             )
         )
     assert len(set(identifiers)) == 1, identifiers
