@@ -54,7 +54,7 @@ class GHCompo_CreateExhaustVent(object):
         self.name = _name
         self.system_type = _type
         self.flow_rate_m3s = _flow_rate_m3s
-        self.annual_runtime_minutes = _annual_runtime_minutes
+        self.annual_runtime_minutes = _annual_runtime_minutes or 0.0  # -- Blank text too
         # -- Keyword with a default so a component saved before the '_quantity' input still runs.
         # -- The validator truncates, so refuse a fractional count rather than round 0.9 down to none.
         if isinstance(_quantity, float) and not _quantity.is_integer():

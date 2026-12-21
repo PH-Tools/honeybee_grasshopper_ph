@@ -69,8 +69,9 @@ def test_explicit_zeros_are_kept_and_blank_inputs_take_the_defaults(fake_igh, ze
     off = _fan(fake_igh, "Off", "3", zero, zero, zero)
     assert (off.exhaust_flow_rate_m3s, off.annual_runtime_minutes, off.quantity) == (0.0, 0.0, 0)
 
-    blank = _fan(fake_igh, "Blank", "3", None, None)
-    assert (blank.exhaust_flow_rate_m3s, blank.annual_runtime_minutes, blank.quantity) == (0.0, 0.0, 1)
+    for runtime in (None, ""):
+        blank = _fan(fake_igh, "Blank", "3", None, runtime)
+        assert (blank.exhaust_flow_rate_m3s, blank.annual_runtime_minutes, blank.quantity) == (0.0, 0.0, 1)
 
 
 def test_no_type_warns_and_makes_nothing(fake_igh):
