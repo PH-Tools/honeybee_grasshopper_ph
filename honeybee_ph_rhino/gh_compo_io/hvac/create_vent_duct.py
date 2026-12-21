@@ -3,6 +3,8 @@
 
 """GHCompo Interface: HBPH - Create Ventilation Duct"""
 
+from uuid import UUID, uuid5
+
 try:
     from typing import List, Optional, Union
 except ImportError:
@@ -50,6 +52,10 @@ try:
     from ph_units.parser import parse_input
 except ImportError as e:
     raise ImportError("\nFailed to import ph_units:\n\t{}".format(e))
+
+
+# -- Duct and duct segment identifiers derive from this namespace and the component's solve key.
+_DUCT_ID_NAMESPACE = UUID("a4c81e27-93f5-4d0b-8e6a-1b7f3c5d2e90")
 
 
 class GHCompo_CreateVentDuct(object):
@@ -220,21 +226,25 @@ class GHCompo_CreateVentDuct(object):
         if not self.ready():
             return None
 
+        # -- Stable across recomputes, so an unchanged recompute equals a held copy.
+        solve_key = self.IGH.component_solve_key()
         hbph_obj = ducting.PhDuctElement()
+        hbph_obj.identifier = str(uuid5(_DUCT_ID_NAMESPACE, solve_key))
         hbph_obj.display_name = self.display_name
         hbph_obj.duct_type = self.duct_type
 
-        for segment in self.geometry_segments:
-            hbph_obj.add_segment(
-                ducting.PhDuctSegment(
-                    segment,
-                    self.insul_thickness,
-                    float(self.insul_conductivity or 0.04),
-                    self.insul_reflective,
-                    self.diameter,
-                    self.height,
-                    self.width,
-                )
+        for i, segment in enumerate(self.geometry_segments):
+            duct_segment = ducting.PhDuctSegment(
+                segment,
+                self.insul_thickness,
+                float(self.insul_conductivity or 0.04),
+                self.insul_reflective,
+                self.diameter,
+                self.height,
+                self.width,
             )
+            duct_segment.identifier = str(uuid5(_DUCT_ID_NAMESPACE, "{}:{}".format(solve_key, i)))
+            duct_segment.display_name = duct_segment.identifier  # -- Not the random default
+            hbph_obj.add_segment(duct_segment)
 
         return hbph_obj
