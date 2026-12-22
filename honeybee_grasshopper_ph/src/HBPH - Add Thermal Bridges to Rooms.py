@@ -24,10 +24,10 @@ Add new PH Thermal Bridge objects to one or more Honeybee Rooms. Each HB Room ho
 Thermal Bridges, shared with every HB Room that received the same ones. The 'Bldg Segment' component 
 gathers the Thermal Bridges of all its HB Rooms and gives every HB Room in the segment all of them: 
 use this component before 'Bldg Segment' to add Thermal Bridges to the whole segment. After 'Bldg Segment', 
-the Thermal Bridges are added only to the HB Rooms input here. Each Thermal Bridge is counted once per 
-certified Building Segment, and the export refuses one assigned to HB Rooms in two certified Building Segments.
+the Thermal Bridges are added only to the HB Rooms input here. Each certified Building Segment counts the 
+Thermal Bridges of its own HB Rooms once. One assigned to HB Rooms in two certified Building Segments counts in both.
 -
-EM December 21, 2026
+EM December 22, 2026
 
     Args:
         _thermal_bridges: (List[PhThermalBridge]) A list of the new PH Thermal Bridge
