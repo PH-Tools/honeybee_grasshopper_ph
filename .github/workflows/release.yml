@@ -26,6 +26,8 @@ env:
 jobs:
   release:
     name: Orchestrate release
+    # -- Release from main only: a dispatch on refactor/shared-collections-v2 or any other branch must not publish.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -108,6 +110,12 @@ jobs:
           echo "new_version=$NEW_VERSION" >> "$GITHUB_OUTPUT"
           echo "Bumped to: $NEW_VERSION"
 
+      # -- Stop if the chosen level would release components for the new file format as an older major version.
+      - name: Check the version against the file format
+        env:
+          NEW_VERSION: ${{ steps.bump.outputs.new_version }}
+        run: python .github/scripts/check_release_version.py "$NEW_VERSION" honeybee_ph_rhino/_library_version.py SUPPORTED_FORMAT_VERSION
+
       # ---------------------------------------------------------------
       # Update installer .ghx with latest PyPI versions
       # ---------------------------------------------------------------
@@ -151,8 +159,14 @@ jobs:
           tag_name: v${{ steps.bump.outputs.new_version }}
           name: Honeybee-PH v${{ steps.bump.outputs.new_version }}
           generate_release_notes: true
-          files: hbph_installer.ghx
+          files: |
+            hbph_installer.ghx
+            hbph_installer_v1.ghx
           body: |
+            **Coming from version 1?** Download `hbph_installer.ghx` below. An installer you saved earlier can leave
+            the old library in place. [Moving to version 2](https://docs.passivehousetools.com/honeybee-ph/migrating-to-2/)
+            lists what changes, exported numbers included. `hbph_installer_v1.ghx` goes back to version 1.
+
             ## Bundled Library Versions
             | Package | Version |
             |---------|---------|

@@ -31,6 +31,7 @@ except ImportError as e:
 try:
     from honeybee_ph_rhino import gh_io
     from honeybee_ph_rhino.gh_compo_io import ghio_validators
+    from honeybee_ph_rhino.gh_compo_io.shw._pipe_identifiers import name_pipe_element, pipe_identifier
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph_rhino:\n\t{}".format(e))
 
@@ -57,9 +58,11 @@ class _TrunkPipeBuilder(object):
         pipe_diameter_mm,
         geometry,
         water_temp_c,
+        index=0,
     ):
-        # type: (gh_io.IGH, List, int, str, bool, int, int, Union[Polyline3D, LineSegment3D], float) -> None
+        # type: (gh_io.IGH, List, int, str, bool, int, int, Union[Polyline3D, LineSegment3D], float, int) -> None
         self.IGH = IGH
+        self.index = index  # -- This Trunk's place in the component's solve
         self.dhw_branches = dhw_branches
         self.multiplier = multiplier
         self.display_name = display_name
@@ -111,6 +114,7 @@ class _TrunkPipeBuilder(object):
 
         # -- Build the new PH-Trunk
         hbph_obj = hot_water_piping.PhHvacPipeTrunk()
+        hbph_obj.identifier = pipe_identifier(self.IGH, "trunk:{}".format(self.index))
         hbph_obj.display_name = self.display_name
         hbph_obj.multiplier = self.multiplier
         hbph_obj.demand_recirculation = self.demand_recirculation
@@ -130,23 +134,24 @@ class _TrunkPipeBuilder(object):
                 )
             )
 
-        # -- Add the Branch piping
+        # -- Add the Branch piping. The Trunk owns copies, so edits never reach the inputs. Bare
+        # -- fixtures share one Branch made here (an input Branch keeps its own fixtures and identifier).
+        bare_fixtures_branch = None
         for hbph_branch in self.dhw_branches:
             if hasattr(hbph_branch, "fixtures"):
-                # -- Its a branch, so just add it to the trunk
-                hbph_obj.add_branch(hbph_branch)
-            else:
-                hbph_fixture = hbph_branch
-                if len(hbph_obj.branches) == 0:
-                    # -- Create a new branch, and add the input as a fixture
-                    new_branch = hot_water_piping.PhHvacPipeBranch()
-                    new_branch.display_name = self.display_name
-                    new_branch.add_fixture(hbph_fixture)
-                    hbph_obj.add_branch(new_branch)
-                else:
-                    # -- Host the fixture on the existing branch
-                    hbph_obj.branches[0].add_fixture(hbph_fixture)
+                hbph_obj.add_branch(hbph_branch.duplicate())
+                continue
+            if bare_fixtures_branch is None:
+                bare_fixtures_branch = hot_water_piping.PhHvacPipeBranch()
+                bare_fixtures_branch.identifier = pipe_identifier(self.IGH, "trunk:{}:branch".format(self.index))
+                name_pipe_element(
+                    bare_fixtures_branch.pipe_element, self.IGH, "trunk:{}:branch:element".format(self.index)
+                )
+                bare_fixtures_branch.display_name = self.display_name
+                hbph_obj.add_branch(bare_fixtures_branch)
+            bare_fixtures_branch.add_fixture(hbph_branch.duplicate())
 
+        name_pipe_element(hbph_obj.pipe_element, self.IGH, "trunk:{}:element".format(self.index))
         return hbph_obj
 
 
@@ -186,12 +191,13 @@ class GHCompo_CreateSHWTrunkPipes(object):
                     "IGH": self.IGH,
                     "dhw_branches": self.dhw_branches,
                     "multiplier": clean_get(self.multipliers, i, 1),
-                    "display_name": clean_get(self.display_name, i, "_unnamed_trunk_"),
+                    "display_name": clean_get(self.display_name, i, "_unnamed_trunk_") or "_unnamed_trunk_",
                     "demand_recirculation": clean_get(self.demand_recirculation, i, False),
                     "pipe_material": input_to_int(clean_get(self.pipe_material, i, "2")),
                     "pipe_diameter_mm": clean_get(self.pipe_diameter_mm, i, "12.7 MM"),
                     "geometry": self.geometry[i],
                     "water_temp_c": clean_get(self.water_temp_c, i, "60 C"),
+                    "index": i,
                 }
             )
 

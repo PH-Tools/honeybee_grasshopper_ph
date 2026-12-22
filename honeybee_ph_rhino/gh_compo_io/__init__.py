@@ -1,3 +1,8 @@
+# -- First: a clear message in every component if the honeybee-ph library is still 1.x.
+from honeybee_ph_rhino._library_version import check_honeybee_ph_version  # isort: split
+
+check_honeybee_ph_version()
+
 # -- Import all the interfaces to simplify the API within Grasshopper
 # -- Assemblies
 # -- Window Constructions

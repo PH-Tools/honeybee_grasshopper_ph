@@ -53,6 +53,12 @@ EM April 21, 20224
         storage_tank_: A new HW Tank Object. You can add this tank to a Service Hot Water system.
 """
 
+import scriptcontext as sc
+import Rhino as rh
+import rhinoscriptsyntax as rs
+import ghpythonlib.components as ghc
+import Grasshopper as gh
+
 from honeybee_ph_rhino import gh_compo_io, gh_io
 from honeybee_ph_utils import preview
 
@@ -67,6 +73,9 @@ if DEV:
     reload(gh_compo_io)
 
 
+# ------------------------------------------------------------------------------
+IGH = gh_io.IGH( ghdoc, ghenv, sc, rh, rs, ghc, gh )
+
 #-------------------------------------------------------------------------------
 gh_compo_interface = gh_compo_io.GHCompo_CreateSHWTank(
         _tank_type,
@@ -79,6 +88,7 @@ gh_compo_interface = gh_compo_io.GHCompo_CreateSHWTank(
         in_conditioned_space_,
         location_temp_,
         water_temp_,
+        IGH,
     )
 storage_tank_ = gh_compo_interface.run()
 

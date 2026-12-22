@@ -440,6 +440,18 @@ class IGH:
 
         return self.convert_to_LBT_geom(volume_geom)[0]
 
+    def component_solve_key(self):
+        # type: () -> str
+        """Name this iteration of the running component: open document, component instance and iteration.
+
+        The same component gives the same key on every solve while its document stays
+        open, so values derived from it stay stable across recomputes.
+        """
+        component = self.ghenv.Component
+        document = component.OnPingDocument()
+        runtime_id = document.RuntimeID if document else ""
+        return "{}:{}:{}".format(runtime_id, component.InstanceGuid, component.RunCount)
+
     def error(self, _in):
         """Raise a runtime Error message on the GH Component"""
         if not _in:

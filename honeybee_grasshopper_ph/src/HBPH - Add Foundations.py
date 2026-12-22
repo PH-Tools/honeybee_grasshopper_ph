@@ -20,8 +20,11 @@
 # @license GPL-3.0+ <http://spdx.org/licenses/GPL-3.0+>
 #
 """
-Add PH-Foundation objects to the Honeybee-Rooms. Note that 
-PHPP only allows 3 different Foundation types per Building-Segment.
+Add PH-Foundation objects to the Honeybee-Rooms. A Foundation is one ground
+interface: add it to the HB Rooms that sit on it, or to just one of them. It
+is counted once, however many HB Rooms carry it, and the output HB Rooms
+share one read-only copy. The PHPP export takes one Foundation; WUFI-Passive
+and METr take any number.
 -
 EM March 18, 2023
     Args:

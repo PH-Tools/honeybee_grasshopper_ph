@@ -10,7 +10,9 @@ from honeybee_ph import phi, phius
 from honeybee_ph.bldg_segment import BldgSegment, PhVentilationSummerBypassMode, SummerVentilation
 from honeybee_ph.properties.room import RoomPhProperties
 from honeybee_ph.site import Site
+from honeybee_ph.thermal_bridge_collection import ThermalBridgeCollection
 from honeybee_ph_standards.sourcefactors.factors import Factor
+from honeybee_ph_utils.read_only import is_read_only
 from ladybug_geometry.geometry3d.line import LineSegment3D
 from ladybug_geometry.geometry3d.pointvector import Point3D
 
@@ -26,7 +28,7 @@ def test_building_segment_run_populates_all_fields_and_round_trips(fake_igh) -> 
     hb_room = Room.from_box("Zone_1", 5.0, 4.0, 3.0)
     tb = PhThermalBridge("tb_balcony_1", LineSegment3D.from_end_points(Point3D(0, 0, 0), Point3D(5, 0, 0)))
     tb.display_name = "Balcony_TB"
-    hb_room.properties.ph.ph_bldg_segment.add_new_thermal_bridge(tb)
+    hb_room.properties.ph.thermal_bridges = ThermalBridgeCollection([tb])
 
     site = Site()
     site.display_name = "Custom_Site"
@@ -67,23 +69,32 @@ def test_building_segment_run_populates_all_fields_and_round_trips(fake_igh) -> 
     assert rooms_out[0] is not hb_room
     room_ph: RoomPhProperties = rooms_out[0].properties.ph
     assert room_ph.ph_bldg_segment is seg_out
+    assert seg_out.is_read_only and not is_read_only(site)
 
     assert seg_out.display_name == "Tower_A"
     assert seg_out.num_floor_levels == 4
     assert seg_out.num_dwelling_units == 24
-    assert seg_out.site is site
+    # -- A read-only copy: the upstream input stays editable and unshared
+    assert seg_out.site is not site and seg_out.site.to_dict() == site.to_dict()
     assert _factor_value(seg_out.source_energy_factors, "ELECTRICITY_MIX") == 2.55
     assert _factor_value(seg_out.co2e_factors, "ELECTRICITY_MIX") == 312.5
-    assert seg_out.phius_certification is phius_cert
-    assert seg_out.phi_certification is phi_cert
+    # -- A read-only copy: the upstream input stays editable and unshared
+    assert (
+        seg_out.phius_certification is not phius_cert and seg_out.phius_certification.to_dict() == phius_cert.to_dict()
+    )
+    # -- A read-only copy: the upstream input stays editable and unshared
+    assert seg_out.phi_certification is not phi_cert and seg_out.phi_certification.to_dict() == phi_cert.to_dict()
     assert seg_out.mech_room_temp == 18.0
     assert seg_out.non_combustible_materials is True
     assert seg_out.set_points.winter == 20.0
     assert seg_out.set_points.summer == 25.0
     assert seg_out.set_points.mechanical_cooling is True
     assert seg_out.wind_exposure_type.number == 2
-    assert seg_out.summer_ventilation is summer_vent
-    assert tb.identifier in seg_out.thermal_bridges
+    # -- A read-only copy: the upstream input stays editable and unshared
+    assert (
+        seg_out.summer_ventilation is not summer_vent and seg_out.summer_ventilation.to_dict() == summer_vent.to_dict()
+    )
+    assert tb.identifier in room_ph.thermal_bridges
 
     restored = BldgSegment.from_dict(seg_out.to_dict())
     assert restored.display_name == "Tower_A"
@@ -99,7 +110,6 @@ def test_building_segment_run_populates_all_fields_and_round_trips(fake_igh) -> 
     assert restored.non_combustible_materials is True
     assert restored.wind_exposure_type.number == 2
     assert restored.summer_ventilation.summer_bypass_mode.number == 2
-    assert tb.identifier in restored.thermal_bridges
 
 
 def test_building_segment_legacy_16_arg_positional_call(fake_igh) -> None:

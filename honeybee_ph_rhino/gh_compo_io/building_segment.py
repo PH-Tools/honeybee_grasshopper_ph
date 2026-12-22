@@ -3,6 +3,9 @@
 
 """GHCompo Interface: HBPH - Bldg Segment."""
 
+from binascii import hexlify
+from uuid import UUID, uuid5
+
 try:
     from typing import Any, List, Optional, Tuple
 except ImportError:
@@ -23,6 +26,7 @@ try:
         SummerVentilation,
     )
     from honeybee_ph.properties.room import RoomPhProperties
+    from honeybee_ph.thermal_bridge_collection import ThermalBridgeCollection
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph:\n\t{}".format(e))
 
@@ -41,6 +45,10 @@ try:
     from honeybee_ph_utils.input_tools import input_to_int
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph_utils:\n\t{}".format(e))
+
+
+# -- Never change: a segment's identifier is derived from this and the component's solve key.
+_SEGMENT_ID_NAMESPACE = UUID("8b3f0c52-6a3e-4d0e-9f7a-2c1d5e4b9a60")
 
 
 class _SetPoints(object):
@@ -113,10 +121,8 @@ class GHCompo_BuildingSegment(object):
         self.hb_rooms = _hb_rooms
         self.set_points = _SetPoints(_winter_set_temp, _summer_set_temp, _mechanical_cooling)
         self.mech_room_temp = _mech_room_temp
-        self.thermal_bridges = {}
         self.non_combustible_materials = _non_combustible_materials or False
         self.is_certified = _is_certified
-        self._create_tb_dict()
 
         # --------------------------------------------------------------------------------------------------------------
         # -- Sort out the fuel factors and any inputs
@@ -165,7 +171,7 @@ class GHCompo_BuildingSegment(object):
     def co2e_factors(self, _input_list):
         # type: (List[factors.Factor]) -> None
         for factor in _input_list:
-            self._source_energy_factors.add_factor(factor)
+            self._co2e_factors.add_factor(factor)
 
     @property
     def _default_phius_source_energy_factors(self):
@@ -197,18 +203,6 @@ class GHCompo_BuildingSegment(object):
         obj.mechanical_cooling = self.set_points.mechanical_cooling
         return obj
 
-    def _create_tb_dict(self):
-        # -- Collect all the Thermal Bridges from all the Rooms input
-        # -- note that only one instance of each TB will be maintained on the
-        # -- final Building Segment
-        tb_dict = {}
-        for room in self.hb_rooms:
-            if not room:
-                continue
-            room_prop_ph = getattr(room.properties, "ph")  # type: RoomPhProperties
-            tb_dict.update(room_prop_ph.ph_bldg_segment.thermal_bridges)
-        self.thermal_bridges = tb_dict
-
     def _create_bldg_segment(self):
         # type: () -> BldgSegment
         """Returns a new HBPH BldgSegment object with attribute values set."""
@@ -225,30 +219,69 @@ class GHCompo_BuildingSegment(object):
         obj.set_points = self._create_hbph_set_points()
         obj.mech_room_temp = self.mech_room_temp
         obj.non_combustible_materials = self.non_combustible_materials
-        obj.thermal_bridges = self.thermal_bridges
         obj.wind_exposure_type = self.wind_exposure_type
         obj.summer_ventilation = self.summer_ventilation
         obj.is_certified = self.is_certified
 
         return obj
 
+    def _check_each_room_given_once(self, _rooms):
+        # type: (List[room.Room]) -> None
+        """Raise if an HB Room identifier repeats: its copies would reach the HB Model as two HB Rooms."""
+        seen = set()
+        repeated = []
+        for rm in _rooms:
+            if rm.identifier in seen and rm.identifier not in repeated:
+                repeated.append(rm.identifier)
+            seen.add(rm.identifier)
+        if repeated:
+            raise ValueError(
+                "Each HB Room can join a Building Segment once, but these HB Rooms are input more than once: "
+                "{}. Remove the repeats, or give copies of an HB Room their own prefix (HB Move).".format(
+                    ", ".join("'{}'".format(r) for r in repeated)
+                )
+            )
+
+    def _segment_identifier(self, _rooms):
+        # type: (List[room.Room]) -> str
+        """Name the segment by this component's solve (document, instance, iteration) and its HB Rooms' names.
+
+        Names, not identifiers: HB Room components make new identifiers on every recompute,
+        but keep the names, so a held, stale group still meets its recompute under one identifier.
+        """
+        # -- Hex-encode each name so any text, separators and non-ASCII included, stays unambiguous.
+        names = sorted(hexlify(rm.display_name.encode("utf-8")).decode("ascii") for rm in _rooms)
+        return str(uuid5(_SEGMENT_ID_NAMESPACE, str(":".join([self.IGH.component_solve_key()] + names))))
+
     def run(self):
         # type: () -> Tuple[List[room.Room], BldgSegment]
 
+        rooms = [rm for rm in self.hb_rooms if rm]
+        self._check_each_room_given_once(rooms)
+
         # -------------------------------------------------------------------------------------
-        # -- Create the actual HBPH Building Segment Object
-        hbph_segment = self._create_bldg_segment()
+        # -- Create the Building Segment once, read-only, so every output HB Room shares it and
+        # -- no later edit on any branch can change it. Its identifier is stable across solves of
+        # -- this component for the same HB Rooms, so a held, stale copy meets its recompute as a
+        # -- conflict, not as a second Building Segment. The HB Room names are part of it, so a
+        # -- reordered tree cannot give two differently named groups one identifier.
+        new_segment = self._create_bldg_segment()
+        new_segment.identifier = self._segment_identifier(rooms)
+        hbph_segment = new_segment.as_read_only()
+
+        # -------------------------------------------------------------------------------------
+        # -- Every HB Room in the segment gets every Thermal Bridge on any of the input HB Rooms,
+        # -- as one shared collection. Raises if two different runs share an identifier.
+        segment_thermal_bridges = ThermalBridgeCollection.for_rooms(rooms)
 
         # -------------------------------------------------------------------------------------
         # -- Set the new HBPH Building Segment on the HB rooms
         hb_rooms_ = []
-        for hb_room in self.hb_rooms:
-            if not hb_room:
-                continue
-
+        for hb_room in rooms:
             new_room = hb_room.duplicate()
             new_room_prop_ph = getattr(new_room.properties, "ph")  # type: RoomPhProperties
             new_room_prop_ph.ph_bldg_segment = hbph_segment
+            new_room_prop_ph.thermal_bridges = segment_thermal_bridges
             hb_rooms_.append(new_room)
 
         return hb_rooms_, hbph_segment

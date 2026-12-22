@@ -20,24 +20,25 @@
 # @license GPL-3.0+ <http://spdx.org/licenses/GPL-3.0+>
 #
 """
-Add new PH Thermal Bridge objects to a Honeybee Room or Rooms. Note that the 
-thermal bridges here are added to the Room's PH Building Segment. If Rooms are 
-combined together into a single building segment before export to the PHPP / WUFI-Passive, 
-the thermal bridges here will only get accounted for once. If the same thermal bridge object
-is added to more than one room, it will only show up once for each building-segment.
+Add new PH Thermal Bridge objects to one or more Honeybee Rooms. Each HB Room holds its own set of 
+Thermal Bridges, shared with every HB Room that received the same ones. The 'Bldg Segment' component 
+gathers the Thermal Bridges of all its HB Rooms and gives every HB Room in the segment all of them: 
+use this component before 'Bldg Segment' to add Thermal Bridges to the whole segment. After 'Bldg Segment', 
+the Thermal Bridges are added only to the HB Rooms input here. Each certified Building Segment counts the 
+Thermal Bridges of its own HB Rooms once. One assigned to HB Rooms in two certified Building Segments counts in both.
 -
-EM October 2, 2022
+EM December 22, 2026
 
     Args:
         _thermal_bridges: (List[PhThermalBridge]) A list of the new PH Thermal Bridge
             objects to add to the Honeybee Rooms.
             
-        _hb_rooms: (List[float]) A list of the Honeybee Rooms to have the 
+        _hb_rooms: (List[room.Room]) The Honeybee Rooms to have the 
             thermal bridges added. 
             
     Returns:
-        hb_rooms_: (List[room.Room]) A list of Honeybee-Rooms with the new 
-            thermal bridges added to the Room's PH Building-Segment.
+        hb_rooms_: (List[room.Room]) The Honeybee-Rooms with the new Thermal Bridges
+            added.
 """
 
 try:

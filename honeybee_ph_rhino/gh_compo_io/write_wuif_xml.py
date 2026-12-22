@@ -58,6 +58,7 @@ class GHCompo_WriteWufiXml(object):
                 self.settings.merge_spaces_by_erv,
                 self.settings.merge_exhaust_vent_devices,
                 self.settings.generate_log_files,
+                self.settings.shade_between_segments,
             )
             self.give_user_warnings(stdout)
             save_filename += ".xml"

@@ -31,6 +31,7 @@ except ImportError as e:
 try:
     from honeybee_ph_rhino import gh_io
     from honeybee_ph_rhino.gh_compo_io import ghio_validators
+    from honeybee_ph_rhino.gh_compo_io.shw._pipe_identifiers import name_pipe_element, pipe_identifier
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph_rhino:\n\t{}".format(e))
 
@@ -124,7 +125,7 @@ class _BranchPipeBuilder(object):
 
         # -- Add the Fixture piping
         for hbph_fixture in self.dhw_fixtures:
-            hbph_obj.add_fixture(hbph_fixture)
+            hbph_obj.add_fixture(hbph_fixture.duplicate())  # -- Owned: edits never reach the input
 
         return hbph_obj
 
@@ -160,7 +161,7 @@ class GHCompo_CreateSHWBranchPipes(object):
                 {
                     "IGH": self.IGH,
                     "dhw_fixtures": self.dhw_fixtures,
-                    "display_name": clean_get(self.display_name, i, "_unnamed_Branch_"),
+                    "display_name": clean_get(self.display_name, i, "_unnamed_Branch_") or "_unnamed_Branch_",
                     "pipe_material": input_to_int(clean_get(self.pipe_material, i, "2")),
                     "pipe_diameter_mm": clean_get(self.pipe_diameter, i, "12.7 MM"),
                     "geometry": self.geometry[i],
@@ -174,8 +175,10 @@ class GHCompo_CreateSHWBranchPipes(object):
         # type: () -> List[hot_water_piping.PhHvacPipeElement]
         dhw_branch_piping_ = []
 
-        for branch_data in self.collect_branch_data():
-            branch_pipe_builder = _BranchPipeBuilder(**branch_data)
-            dhw_branch_piping_.append(branch_pipe_builder.create_hbph_dhw_branch_pipe())
+        for i, branch_data in enumerate(self.collect_branch_data()):
+            branch = _BranchPipeBuilder(**branch_data).create_hbph_dhw_branch_pipe()
+            branch.identifier = pipe_identifier(self.IGH, "branch:{}".format(i))
+            name_pipe_element(branch.pipe_element, self.IGH, "branch:{}:element".format(i))
+            dhw_branch_piping_.append(branch)
 
         return dhw_branch_piping_

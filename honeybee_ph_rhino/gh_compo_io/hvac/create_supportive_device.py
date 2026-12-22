@@ -3,6 +3,8 @@
 
 """GHCompo Interface: HBPH - Create Supportive Device."""
 
+from uuid import UUID, uuid5
+
 try:
     from typing import Dict, Optional
 except ImportError:
@@ -24,6 +26,10 @@ try:
     from honeybee_phhvac.supportive_device import default_ihg_usage_profile
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_phhvac:\n\t{}".format(e))
+
+
+# -- Supportive Device identifiers derive from this namespace and the component's solve key.
+_SUPPORTIVE_DEVICE_ID_NAMESPACE = UUID("384b7a5b-237b-42cd-b2a4-ea7e1c9cd2c1")
 
 
 class GHCompo_CreateSupportiveDevice(object):
@@ -64,12 +70,12 @@ class GHCompo_CreateSupportiveDevice(object):
         _ihg_utilization_factor,
         _ihg_usage_profile,
     ):
-        # type: (gh_io.IGH, str, int, int, bool, float, float, float, Optional[int]) -> None
+        # type: (gh_io.IGH, Optional[str], int, Optional[int], Optional[bool], float, float, float, Optional[int]) -> None
         self.IGH = _IGH
-        self.display_name = _display_name
+        self.display_name = _display_name or "__unnamed_device__"
         self._device_type = input_tools.input_to_int(_device_type)
-        self.quantity = _quantity or 1
-        self.in_conditioned_space = _in_conditioned_space
+        self.quantity = 1 if _quantity is None else _quantity  # -- An explicit 0 is kept: no units, no load
+        self.in_conditioned_space = True if _in_conditioned_space is None else _in_conditioned_space
         self.norm_energy_demand_W = _norm_energy_demand_W
         self.annual_period_operation_khrs = _annual_period_operation_khrs
         self.ihg_utilization_factor = _ihg_utilization_factor
@@ -94,7 +100,6 @@ class GHCompo_CreateSupportiveDevice(object):
 
         # -- Figure out which Device type is being built
         try:
-            print(type(self.device_type), self.device_type)
             device_class = self.device_classes[self.device_type]
         except KeyError:
             raise Exception(
@@ -104,6 +109,8 @@ class GHCompo_CreateSupportiveDevice(object):
 
         # --- Build the new device
         supportive_device = device_class()
+        # -- Stable across recomputes, so an unchanged recompute equals a held copy.
+        supportive_device.identifier = str(uuid5(_SUPPORTIVE_DEVICE_ID_NAMESPACE, self.IGH.component_solve_key()))
         supportive_device.display_name = self.display_name
         supportive_device.device_type = self.device_type
         supportive_device.quantity = self.quantity
