@@ -1,6 +1,6 @@
 honeybee-core>=1.63.0
 honeybee-energy>=1.116.92
 ladybug-rhino>=1.43.11
-honeybee-ph>=2.0.0,<3
+honeybee-ph>=2.0.3,<3
 PHX[all]>=2.0.0,<3
 PH-units>=1.5.43
