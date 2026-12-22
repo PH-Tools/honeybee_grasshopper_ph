@@ -164,8 +164,14 @@ jobs:
           tag_name: v${{ steps.bump.outputs.new_version }}
           name: Honeybee-PH v${{ steps.bump.outputs.new_version }}
           generate_release_notes: true
-          files: hbph_installer.ghx
+          files: |
+            hbph_installer.ghx
+            hbph_installer_v1.ghx
           body: |
+            **Coming from version 1?** Download `hbph_installer.ghx` below. An installer you saved earlier can leave
+            the old library in place. [Moving to version 2](https://docs.passivehousetools.com/honeybee-ph/migrating-to-2/)
+            lists what changes, exported numbers included. `hbph_installer_v1.ghx` goes back to version 1.
+
             ## Bundled Library Versions
             | Package | Version |
             |---------|---------|
