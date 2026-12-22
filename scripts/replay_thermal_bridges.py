@@ -149,7 +149,7 @@ assert runs(m.rooms[0]) is not runs(b.rooms[0])
 obj=Model.from_dict(json.loads(json.dumps(b.to_dict())))
 verify(obj,10)
 assert shared(obj) and signature(obj)==signature(b)
-assert b.to_dict()["properties"]["ph"]["registry_version"]==2
+assert b.to_dict()["properties"]["ph"]["format_version"]==2
 assert all(signature(Room.from_dict(json.loads(json.dumps(r.to_dict(False)))))==signature(b) for r in b.rooms)
 try:
     b.rooms[0].properties.ph.ph_bldg_segment.thermal_bridges
