@@ -721,18 +721,15 @@ def check_system_setup():
 # -- PIP Install
 
 
-def run_pip_command(python_exe, package_name, version=None, target=None, _env=None):
-    # type: (str, str, str, str, dict | None) -&gt; str, str
-    """Update or Install Python libraries using pip within a python subprocess.
+def run_pip_command(python_exe, requirement, _env=None):
+    # type: (str, str, dict | None) -&gt; tuple[str, str]
+    """Update or Install a Python library using pip within a python subprocess.
     
     Args:
         * python_exe (str): The path to the Python executable to be used for installation.
         
-        * package_name (str): The name of the PyPI package to install
-        
-        * version (str): An optional string for the version of the package to install.
-        
-        * target (str): An optional target directory into which the package will be installed.
+        * requirement (str): The package and version to install, as typed in the
+            'requirements' panel. ie: "honeybee-ph&gt;=2.0.0" or "honeybee-ph==2.0.0"
         
         * _env (Optional[Dict]): The OS Environment to be used for the Pip-Install
     Returns:
@@ -744,27 +741,22 @@ def run_pip_command(python_exe, package_name, version=None, target=None, _env=No
     # Set the environment for pip install to fix Rhino-8 issues
     if _env == None:
         _env = os.environ
-        
-    # build up the command using the inputs
-    if version is not None:
-            package_name = '{}&gt;={}'.format(package_name, version)
     
-    cmds = [python_exe, '-m', 'pip', 'install', package_name]
+    cmds = [python_exe, '-m', 'pip', 'install', requirement]
     
-    if version is None:
-        cmds.append('-U')
-    
-    if target is not None:
-        cmds.extend(['--target', target, '--upgrade'])
+    # Never run this through the Windows shell: it reads the "&gt;" of "honeybee-ph&gt;=2.0.0" as
+    # "write the output to a file", so pip gets no version and keeps whatever is installed.
+    startupinfo = None
+    if os.name == 'nt':
+        startupinfo = subprocess.STARTUPINFO()
+        startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW # Hide the console window
 
     # execute the command and print any errors
-    print('Installing "{}" via pip'.format(package_name))
-    
-    use_shell = True if os.name == 'nt' else False
+    print('Installing "{}" via pip'.format(requirement))
     
     # Use the ENV passed in to fix any Rhino-8 issues
     process = subprocess.Popen(
-        cmds, shell=use_shell, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=_env)
+        cmds, startupinfo=startupinfo, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=_env)
     
     output = process.communicate()
     
@@ -894,7 +886,7 @@ def pip_install(_package, _lbt_python_exe_path, _lbt_python_package_path, _packa
     print "  _package_install_folder_name=", _package_install_folder_name
     print "  _env['PYTHONHOME']=", _env['PYTHONHOME'] 
     
-    stdout, stderr = run_pip_command(_lbt_python_exe_path, package_name, package_version, _env=_env)
+    stdout, stderr = run_pip_command(_lbt_python_exe_path, _package, _env=_env)
 
     found_dist = find_installed_dist_info(_package_install_folder_name, package_version, _lbt_python_package_path)
     if found_dist:
