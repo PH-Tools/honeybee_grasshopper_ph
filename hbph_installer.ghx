@@ -719,7 +719,7 @@ def check_system_setup():
 
 
 def run_pip_command(python_exe, requirement, _env=None):
-    # type: (str, str, dict | None) -&gt; tuple[int, str, str]
+    # type: (str, str, dict | None) -&gt; tuple[str, str]
     """Update or Install a Python library using pip within a python subprocess.
     
     Args:
@@ -730,8 +730,6 @@ def run_pip_command(python_exe, requirement, _env=None):
         
         * _env (Optional[Dict]): The OS Environment to be used for the Pip-Install
     Returns:
-        * returncode (int): 0 if pip succeeded
-
         * stdout (bytes):
 
         * stderr (bytes): 
@@ -760,7 +758,7 @@ def run_pip_command(python_exe, requirement, _env=None):
     output = process.communicate()
     
     stdout, stderr = output
-    return process.returncode, stdout, stderr
+    return stdout, stderr
 
 def update_pip(python_exe, _env=None):
     # type: (str, Optional[Dict]) -&gt; str
@@ -822,9 +820,11 @@ def parse_version_tuple(version_str):
     except (ValueError, AttributeError):
         return (0,)
 
-def find_installed_dist_info(_package_install_folder_name, _min_version, _site_packages_path):
-    # type: (str, str, str) -&gt; Optional[str]
-    """Find a dist-info folder for the package with version &gt;= _min_version.
+def find_installed_dist_info(_package_install_folder_name, _min_version, _site_packages_path, _exact=False):
+    # type: (str, str, str, bool) -&gt; Optional[str]
+    """Find a dist-info folder for the package with version &gt;= _min_version, or exactly _min_version.
+
+    This is how the installer knows that pip worked: on MacOS, IronPython does not report pip's exit status.
 
     Returns the folder name if found, or None.
     """
@@ -836,7 +836,7 @@ def find_installed_dist_info(_package_install_folder_name, _min_version, _site_p
         if entry.lower().startswith(prefix) and entry.lower().endswith(suffix):
             version_str = entry[len(prefix):-len(suffix)]
             installed_ver = parse_version_tuple(version_str)
-            if installed_ver &gt;= min_ver:
+            if installed_ver == min_ver or (installed_ver &gt; min_ver and not _exact):
                 return entry
     return None
 
@@ -885,10 +885,11 @@ def pip_install(_package, _lbt_python_exe_path, _lbt_python_package_path, _packa
     print "  _package_install_folder_name=", _package_install_folder_name
     print "  _env['PYTHONHOME']=", _env['PYTHONHOME'] 
     
-    returncode, stdout, stderr = run_pip_command(_lbt_python_exe_path, _package, _env=_env)
+    stdout, stderr = run_pip_command(_lbt_python_exe_path, _package, _env=_env)
 
-    found_dist = find_installed_dist_info(_package_install_folder_name, package_version, _lbt_python_package_path)
-    if returncode == 0 and found_dist:
+    found_dist = find_installed_dist_info(
+        _package_install_folder_name, package_version, _lbt_python_package_path, _exact=('==' in _package))
+    if found_dist:
         print("Package '{}' (&gt;={}) successfully installed to: {} [found: {}]".format(package_name, package_version, _lbt_python_package_path, found_dist))
     else:
         print("ERROR: Package '{}' (&gt;={}) failed to install to: {}".format(package_name, package_version, _lbt_python_package_path))
