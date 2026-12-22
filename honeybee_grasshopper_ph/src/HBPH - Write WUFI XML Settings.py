@@ -22,7 +22,7 @@
 """
 Settings and congiguration options for the WUFI-Writer.
 -
-EM June 5, 2024
+EM December 22, 2026
     Args:
         _group_components: (bool) Default=True. Set 'False' to keep each component
             (face) in the WUFI Model separate.
@@ -56,6 +56,11 @@ EM June 5, 2024
 20 = INFO
 10 = DEBUG
 0 = NO LOGS (DEFAULT)
+
+        _shade_between_segments: (bool) Default=False. Set 'True' to shade each Building
+            Segment's WUFI / METr case with the outside faces of all the other Building
+            Segments. Use it when the segments are parts of one site. Leave it 'False' when they are 
+            different versions of the same building, which would shade each other.
         
     Returns:
         settings_: The settings for the WUFI-Write operation.
@@ -101,6 +106,7 @@ gh_compo_interface = gh_compo_io.GHCompo_WriteWufiXmlSettings(
     _merge_spaces_by_erv=_merge_spaces_by_erv,
     _merge_exhaust_vent_devices=_merge_exhaust_vent_devices,
     _generate_log_files=_generate_log_files,
+    _shade_between_segments=_shade_between_segments,
 )
 settings_ = gh_compo_interface.run()
 

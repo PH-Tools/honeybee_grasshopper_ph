@@ -4,7 +4,7 @@
 """GHCompo Interface: HBPH - Write WUFI XML Settings."""
 
 try:
-    from typing import Any, Union
+    from typing import Any, Optional, Union
 except ImportError:
     pass  # IronPython 2.7
 
@@ -24,23 +24,26 @@ class WufiWriteSettings(object):
         _merge_spaces_by_erv=False,
         _merge_exhaust_vent_devices=False,
         _generate_log_files=0,
+        _shade_between_segments=False,
         *args,
         **kwargs
     ):
-        # type: (bool, Union[bool, float],bool, bool, int, *Any, **Any) -> None
+        # type: (bool, Union[bool, float],bool, bool, int, bool, *Any, **Any) -> None
         self.group_components = _group_components
         self.merge_faces = _merge_faces
         self.merge_spaces_by_erv = _merge_spaces_by_erv
         self.merge_exhaust_vent_devices = _merge_exhaust_vent_devices
         self.generate_log_files = _generate_log_files
+        self.shade_between_segments = _shade_between_segments
 
     def __str__(self):
-        return "WufiWriteSettings(group_components={}, merge_faces={}, merge_spaces_by_erv={}, merge_exhaust_vent_devices={}, generate_log_files={})".format(
+        return "WufiWriteSettings(group_components={}, merge_faces={}, merge_spaces_by_erv={}, merge_exhaust_vent_devices={}, generate_log_files={}, shade_between_segments={})".format(
             self.group_components,
             self.merge_faces,
             self.merge_spaces_by_erv,
             self.merge_exhaust_vent_devices,
             self.generate_log_files,
+            self.shade_between_segments,
         )
 
     def __repr__(self):
@@ -61,10 +64,11 @@ class GHCompo_WriteWufiXmlSettings(object):
         _merge_spaces_by_erv,
         _merge_exhaust_vent_devices,
         _generate_log_files,
+        _shade_between_segments=None,
         *args,
         **kwargs
     ):
-        # type: (gh_io.IGH, bool, Union[bool, float], bool, bool, int, *Any, **Any) -> None
+        # type: (gh_io.IGH, bool, Union[bool, float], bool, bool, int, Optional[bool], *Any, **Any) -> None
         self.IGH = _IGH
         self.generate_log_files = _generate_log_files or 0
 
@@ -94,6 +98,10 @@ class GHCompo_WriteWufiXmlSettings(object):
         else:
             self.merge_exhaust_vent_devices = True
 
+        # -- Shade each Building Segment's case with the other Building Segments?
+        # -- Optional and last: components saved before 2.0 do not pass it.
+        self.shade_between_segments = bool(_shade_between_segments)  # default == False
+
     def run(self):
         # type: () -> WufiWriteSettings
         return WufiWriteSettings(
@@ -102,4 +110,5 @@ class GHCompo_WriteWufiXmlSettings(object):
             self.merge_spaces_by_erv,
             self.merge_exhaust_vent_devices,
             self.generate_log_files,
+            self.shade_between_segments,
         )
