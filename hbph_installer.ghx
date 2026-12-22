@@ -312,7 +312,7 @@ Specifically, it will:
 - Download and add new Grasshopper Components to your Grasshopper ‘User Objects’ folder which will then be available
 for use in your Grasshopper environment
 
-NOTE: The Honeybee-PH Plugin is currently compatible with Ladybug Tools version v1.8.0 or newer only.</item>
+NOTE: The Honeybee-PH Plugin is currently compatible with Ladybug Tools version v1.9.1 or newer only.</item>
                   </items>
                   <chunks count="1">
                     <chunk name="Attributes">
@@ -702,13 +702,10 @@ def check_system_setup():
     
     if not user_system_meets_min_LBT_version(MIN_VER_LBT_GH):
         msg = "Error: Honeybee-PH requires Ladybug-Tools version: "\
-            "{}.{} or better. Please update Ladybug-Tools before proceeding. "\
-            "Got version: {}.{}".format(
-                MIN_VER_LBT_GH[0],
-                MIN_VER_LBT_GH[1],
-                lbr_folders.lbt_grasshopper_version[0],
-                lbr_folders.lbt_grasshopper_version[1],
-            )
+            "{}.{}.{} or better. Please update Ladybug-Tools before proceeding. "\
+            "Got version: {}.{}.{}".format(*(
+                tuple(MIN_VER_LBT_GH) + tuple(lbr_folders.lbt_grasshopper_version)
+            ))
         print(msg)
         raise Exception(msg)
     
@@ -722,7 +719,7 @@ def check_system_setup():
 
 
 def run_pip_command(python_exe, requirement, _env=None):
-    # type: (str, str, dict | None) -&gt; tuple[str, str]
+    # type: (str, str, dict | None) -&gt; tuple[int, str, str]
     """Update or Install a Python library using pip within a python subprocess.
     
     Args:
@@ -733,6 +730,8 @@ def run_pip_command(python_exe, requirement, _env=None):
         
         * _env (Optional[Dict]): The OS Environment to be used for the Pip-Install
     Returns:
+        * returncode (int): 0 if pip succeeded
+
         * stdout (bytes):
 
         * stderr (bytes): 
@@ -761,7 +760,7 @@ def run_pip_command(python_exe, requirement, _env=None):
     output = process.communicate()
     
     stdout, stderr = output
-    return stdout, stderr
+    return process.returncode, stdout, stderr
 
 def update_pip(python_exe, _env=None):
     # type: (str, Optional[Dict]) -&gt; str
@@ -886,10 +885,10 @@ def pip_install(_package, _lbt_python_exe_path, _lbt_python_package_path, _packa
     print "  _package_install_folder_name=", _package_install_folder_name
     print "  _env['PYTHONHOME']=", _env['PYTHONHOME'] 
     
-    stdout, stderr = run_pip_command(_lbt_python_exe_path, _package, _env=_env)
+    returncode, stdout, stderr = run_pip_command(_lbt_python_exe_path, _package, _env=_env)
 
     found_dist = find_installed_dist_info(_package_install_folder_name, package_version, _lbt_python_package_path)
-    if found_dist:
+    if returncode == 0 and found_dist:
         print("Package '{}' (&gt;={}) successfully installed to: {} [found: {}]".format(package_name, package_version, _lbt_python_package_path, found_dist))
     else:
         print("ERROR: Package '{}' (&gt;={}) failed to install to: {}".format(package_name, package_version, _lbt_python_package_path))
@@ -897,8 +896,11 @@ def pip_install(_package, _lbt_python_exe_path, _lbt_python_package_path, _packa
         print("ERROR: {}".format(str(stderr)))
         print("ERROR: {}".format(str(stdout)))
 
-        msg = "ERROR: Failed to install {} &gt;={}".format(package_name, package_version)
-        COMPONENT.AddRuntimeMessage(Message.Error, msg)
+        # Stop here: new components on the old libraries, or the reverse, do not work.
+        raise Exception(
+            "Failed to install {}. The Grasshopper components were not changed. "
+            "See the 'out' output for the message from pip, then run this installer again.".format(_package)
+        )
 
 
 # - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -995,7 +997,10 @@ def get_files_from_github_repo(_github_repo_name, _target_directory, _branch='ma
         print("Copying {} to {}".format(temp_unzip_directory, _target_directory))
         copy_repo_contents_to_site_packages(temp_unzip_directory, _target_directory, _branch)
     except Exception as e:
-        print("There was an error copying {} to {}\n{}".format(temp_unzip_directory, _target_directory, e))
+        raise Exception(
+            "Failed to copy {} to {}. Close any other Rhino, then run this installer again.\n{}".format(
+                temp_unzip_directory, _target_directory, e)
+        )
     print("{} successfully copied to {}".format(temp_unzip_directory, _target_directory))
 
     # -------------------------------------------------------------------------
@@ -1036,8 +1041,7 @@ def copy_grasshopper_components_to_UserObjects(_repo_name, _download_directory, 
             "you downloaded and unzipped the '{}' GitHub repo before trying to copy to"
             "the Grasshopper UserObjects directory".format(hbph_gh_source_folder, _repo_name)
         )
-        print(msg)
-        return
+        raise Exception(msg)
     
     target = os.path.join(_target_directory[0], _repo_name)
     

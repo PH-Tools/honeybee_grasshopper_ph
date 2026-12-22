@@ -114,12 +114,7 @@ jobs:
       - name: Check the version against the file format
         env:
           NEW_VERSION: ${{ steps.bump.outputs.new_version }}
-        run: |
-          format="$(sed -n 's/^SUPPORTED_FORMAT_VERSION = \([0-9]*\)$/\1/p' honeybee_ph_rhino/_library_version.py)"
-          if [ -z "$format" ] || [ "${NEW_VERSION%%.*}" -lt "$format" ]; then
-            echo "::error::Version $NEW_VERSION cannot carry file format ${format:-(not found)}. Run this workflow again with bump level 'major'. Nothing was pushed or released."
-            exit 1
-          fi
+        run: python .github/scripts/check_release_version.py "$NEW_VERSION" honeybee_ph_rhino/_library_version.py SUPPORTED_FORMAT_VERSION
 
       # ---------------------------------------------------------------
       # Update installer .ghx with latest PyPI versions
