@@ -76,14 +76,17 @@ def main():
         for flag_name, pypi_name in KNOWN_PACKAGES.items():
             if flag_name not in updates:
                 continue
-            # Match package name (case-insensitive), any extras ("PHX[all]"), then a version specifier
+            # Match package name (case-insensitive), any extras ("PHX[all]"), a version and any upper limit (",<3").
+            # The limit stays as it is: a new major version is adopted by editing it, not by a release run.
             pattern = re.compile(
-                r"^" + re.escape(pypi_name) + r"\s*(\[[^\]]*\])?\s*([><=!~]+)",
+                r"^" + re.escape(pypi_name) + r"\s*(\[[^\]]*\])?\s*[><=!~]+[^,]*(,.*)?$",
                 re.IGNORECASE,
             )
             match = pattern.match(stripped)
             if match:
-                new_line = "{}{}>={}".format(pypi_name, match.group(1) or "", updates[flag_name])
+                new_line = "{}{}>={}{}".format(
+                    pypi_name, match.group(1) or "", updates[flag_name], match.group(2) or ""
+                )
                 new_lines.append(new_line)
                 print("  {} -> {}".format(stripped, new_line))
                 updated = True

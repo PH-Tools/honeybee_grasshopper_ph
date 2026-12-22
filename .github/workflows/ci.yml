@@ -6,10 +6,9 @@ on:
   pull_request:
     branches: [main, refactor/shared-collections-v2]
 
-# -- Shared collections v2 (PH-Tools/honeybee_ph#199): a run aimed at the integration branch
-# -- tests against the same branch of the sibling repositories, never against PyPI.
-env:
-  INTEGRATION_BRANCH: refactor/shared-collections-v2
+# -- Shared collections v2 (PH-Tools/honeybee_ph#199): outside main, a run tests against the matching branch
+# -- of the sibling repositories where one exists (.github/scripts/candidate_wheels.py). On main it installs
+# -- them from PyPI, so nothing is released against a package that is not published.
 
 jobs:
   lint:
@@ -34,22 +33,13 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.10"
+      - name: Build unreleased sibling packages
+        if: github.ref != 'refs/heads/main'
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: python .github/scripts/candidate_wheels.py "${RUNNER_TEMP}/candidates" honeybee_ph PHX
       - name: Install runtime and test dependencies
         run: |
           pip install -r requirements.txt honeybee-radiance "git+https://github.com/PH-Tools/PH_GH_Component_IO.git" pytest
-      - name: Install the matching branch of the sibling repositories
-        if: (github.base_ref || github.ref_name) == env.INTEGRATION_BRANCH
-        env:
-          HEAD_REF: ${{ github.head_ref }}
-        run: |
-          # -- Prefer the sibling branch named like this PR's head (a phase branch), else the integration branch.
-          sibling_ref() {
-            if [ -n "$HEAD_REF" ] && git ls-remote --exit-code "https://github.com/PH-Tools/$1" "refs/heads/$HEAD_REF" > /dev/null; then
-              echo "$HEAD_REF"
-            else
-              echo "$INTEGRATION_BRANCH"
-            fi
-          }
-          pip install --no-deps --force-reinstall "honeybee-ph @ git+https://github.com/PH-Tools/honeybee_ph@$(sibling_ref honeybee_ph)" "PHX @ git+https://github.com/PH-Tools/PHX@$(sibling_ref PHX)"
       - name: Run pytest
         run: python -m pytest tests/
