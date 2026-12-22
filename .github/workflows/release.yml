@@ -110,6 +110,17 @@ jobs:
           echo "new_version=$NEW_VERSION" >> "$GITHUB_OUTPUT"
           echo "Bumped to: $NEW_VERSION"
 
+      # -- Stop if the chosen level would release components for the new file format as an older major version.
+      - name: Check the version against the file format
+        env:
+          NEW_VERSION: ${{ steps.bump.outputs.new_version }}
+        run: |
+          format="$(sed -n 's/^SUPPORTED_FORMAT_VERSION = \([0-9]*\)$/\1/p' honeybee_ph_rhino/_library_version.py)"
+          if [ -z "$format" ] || [ "${NEW_VERSION%%.*}" -lt "$format" ]; then
+            echo "::error::Version $NEW_VERSION cannot carry file format ${format:-(not found)}. Run this workflow again with bump level 'major'. Nothing was pushed or released."
+            exit 1
+          fi
+
       # ---------------------------------------------------------------
       # Update installer .ghx with latest PyPI versions
       # ---------------------------------------------------------------
