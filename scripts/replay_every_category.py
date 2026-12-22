@@ -94,7 +94,7 @@ data = json.loads(open(path).read())
 counts = dict((k, len(v)) for k, v in data["properties"]["ph_hvac"].items() if isinstance(v, list))
 assert counts == dict.fromkeys(counts, 1) and len(counts) == 7, counts
 ph = data["properties"]["ph"]
-written = [len(ph[k]) for k in ("bldg_segments", "foundations", "thermal_bridges", "thermal_bridge_collections")]
+written = [len(ph[k]) for k in ("building_segments", "foundations", "thermal_bridges", "thermal_bridge_collections")]
 assert written == [1, 1, 4, 2], written
 """
 
