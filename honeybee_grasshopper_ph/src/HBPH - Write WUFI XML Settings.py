@@ -42,9 +42,9 @@ EM December 22, 2026
             Best practice is to leave it 'False' and to report out all the detailed
             rooms one at a time.
 
-        _merge_exhaust_vent_devices: (bool) Default=False. Set 'True' to have the WUFI-XML
-            report out the exhaust-ventilation (fans, kitchen hoods) 'merged' by type in order
-            to simplify and shorten the WUFI-model. 
+        _merge_exhaust_vent_devices: (bool) Default=False. Set 'True' to write all of the
+            user-defined exhaust fans as one line with their total flow. Kitchen hoods and dryers
+            are not affected: they are always one line for each type, at the average flow of one unit.
 
         _generate_log_files: (int) Default=0. Input a log-level here if 
             you would like PHX to generate log-files which record the operations 
