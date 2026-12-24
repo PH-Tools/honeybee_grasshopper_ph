@@ -38,6 +38,10 @@ KNOWN_PACKAGES = {
     "plotly": "plotly",
 }
 
+# These come with the user's Ladybug Tools or are shared with other plugins, so the installer sets only a minimum.
+# The other packages are pinned to the exact version that this release was tested with.
+MINIMUM_ONLY = {"ladybug_rhino", "plotly"}
+
 # The extras of a requirement line, ie: the "[all]" of "PHX[all]>=1.60.0".
 EXTRAS_PATTERN = re.compile(r"^[A-Za-z0-9._-]+\s*(\[[^\]]*\])")
 
@@ -67,11 +71,17 @@ def update_requirements_text(text, updates):
     # type: (str, dict[str, str]) -> str
     """Given the raw UserText string from the GHX panel, update version pins.
 
-    Each line looks like:  honeybee-ph>=1.32.0
-    We match by package name and replace the version. A package that is passed
+    Each line looks like:  honeybee-ph==1.32.0  (or "plotly>=5.24.1", see MINIMUM_ONLY)
+    We match by package name and replace the operator and the version. A package that is passed
     in but has no line in the panel yet is added, so the installer pip-installs
     it directly instead of relying on another package's (older) minimum.
     """
+
+    def _pin(flag_name, extras=""):
+        # type: (str, str) -> str
+        operator = "&gt;=" if flag_name in MINIMUM_ONLY else "=="
+        return "{}{}{}{}".format(KNOWN_PACKAGES[flag_name], extras, operator, updates[flag_name])
+
     # The GHX XML stores ">" as "&gt;" inside element text.
     # We need to preserve that encoding.
     lines = text.split("\n")
@@ -91,7 +101,7 @@ def update_requirements_text(text, updates):
             if flag_name in updates and normalized.lower().startswith(pypi_name.lower()):
                 # Keep any extras ("PHX[all]"): they decide which optional libraries pip installs.
                 extras = EXTRAS_PATTERN.match(normalized)
-                new_lines.append("{}{}&gt;={}".format(pypi_name, extras.group(1) if extras else "", updates[flag_name]))
+                new_lines.append(_pin(flag_name, extras.group(1) if extras else ""))
                 found.add(flag_name)
                 updated = True
                 break
@@ -100,7 +110,7 @@ def update_requirements_text(text, updates):
             new_lines.append(line)
 
     # Add the missing packages above any trailing blank lines
-    missing = ["{}&gt;={}".format(KNOWN_PACKAGES[f], v) for f, v in updates.items() if f not in found]
+    missing = [_pin(flag_name) for flag_name in updates if flag_name not in found]
     insert_at = len(new_lines)
     while insert_at > 0 and not new_lines[insert_at - 1].strip():
         insert_at -= 1
