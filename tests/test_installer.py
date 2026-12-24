@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The installer downloads the components of its own release, not those on 'main'."""
+"""The installer downloads releases from GitHub, never a branch."""
 
 import html
 import os
@@ -11,13 +11,14 @@ import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
 from ladybug import futil
 
 from honeybee_ph_rhino._component_info_ import RELEASE_VERSION
 
 ROOT = Path(__file__).resolve().parent.parent
 INSTALLER = ROOT / "hbph_installer.ghx"
-TAG_LINE = re.compile(r"^HBPH_GH_TAG = '([^']*)'$", re.MULTILINE)
+TAG_LINE = re.compile(r"^(\w+_TAG) = '([^']*)'$", re.MULTILINE)
 
 
 def _installer_script() -> str:
@@ -39,43 +40,68 @@ def _installer_functions(**namespace) -> dict:
     return namespace
 
 
-def _update_installer(path: Path, version: str) -> subprocess.CompletedProcess:
+def _update_installer(path: Path, *flags: str) -> subprocess.CompletedProcess:
     script = ROOT / "scripts" / "update_installer_ghx.py"
     return subprocess.run(
-        [sys.executable, str(script), "--installer-path", str(path), "--release-version", version],
-        capture_output=True,
-        text=True,
+        [sys.executable, str(script), "--installer-path", str(path), *flags], capture_output=True, text=True
     )
 
 
 def test_the_installer_names_the_release_of_the_components():
     """The release workflow runs this again after it bumps the version."""
     release = RELEASE_VERSION.split()[-1]
-    assert TAG_LINE.findall(_installer_script()) == [release], (
+    assert dict(TAG_LINE.findall(_installer_script()))["HBPH_GH_TAG"] == release, (
         "hbph_installer.ghx must download the components of {0}. Run: "
         "python scripts/update_installer_ghx.py --release-version={1}".format(release, release[1:])
     )
 
 
-def test_the_release_script_writes_the_tag(tmp_path):
+def test_the_installer_downloads_no_branch():
+    """The release workflow runs this too: a merge during the release can change the installer."""
+    script = _installer_script()
+    assert "refs/heads" not in script
+    assert all(re.fullmatch(r"v\d+\.\d+\.\d+", tag) for _, tag in TAG_LINE.findall(script))
+
+
+def test_the_release_script_writes_the_tags(tmp_path):
     installer = tmp_path / "installer.ghx"
     shutil.copy(INSTALLER, installer)
-    assert _update_installer(installer, "9.8.7").returncode == 0
-    assert TAG_LINE.findall(installer.read_text(encoding="utf-8-sig")) == ["v9.8.7"]
+    flags = ("--release-version=9.8.7", "--hbph-plus-tag=v6.5.4", "--ph-gh-io-tag=v3.2.1")
+    assert _update_installer(installer, *flags).returncode == 0
+    assert TAG_LINE.findall(installer.read_text(encoding="utf-8-sig")) == [
+        ("HBPH_GH_TAG", "v9.8.7"),
+        ("HBPH_PLUS_GH_TAG", "v6.5.4"),
+        ("PH_GH_IO_TAG", "v3.2.1"),
+    ]
 
 
-def test_the_release_script_stops_without_a_tag_line(tmp_path):
+@pytest.mark.parametrize(
+    "constant, flag",
+    [
+        ("HBPH_GH_TAG", "--release-version=9.8.7"),
+        ("HBPH_PLUS_GH_TAG", "--hbph-plus-tag=v9.8.7"),
+        ("PH_GH_IO_TAG", "--ph-gh-io-tag=v9.8.7"),
+    ],
+)
+def test_the_release_script_stops_without_a_tag_line(tmp_path, constant, flag):
     installer = tmp_path / "installer.ghx"
-    content = INSTALLER.read_text(encoding="utf-8-sig").replace("HBPH_GH_TAG = ", "RENAMED = ")
+    content = INSTALLER.read_text(encoding="utf-8-sig").replace(constant + " = ", "RENAMED = ")
     installer.write_text(content, encoding="utf-8")
-    result = _update_installer(installer, "9.8.7")
+    result = _update_installer(installer, flag)
     assert result.returncode == 1
-    assert "HBPH_GH_TAG" in result.stdout
+    assert constant in result.stdout
     assert installer.read_text(encoding="utf-8") == content
 
 
-def test_the_components_are_downloaded_from_the_tag(tmp_path, monkeypatch):
-    """The sibling repos have their own tags, so they stay on 'main'."""
+def test_the_release_script_refuses_an_empty_tag(tmp_path):
+    """A failed lookup in the workflow gives an empty value."""
+    installer = tmp_path / "installer.ghx"
+    shutil.copy(INSTALLER, installer)
+    assert _update_installer(installer, "--hbph-plus-tag=").returncode != 0
+    assert installer.read_bytes() == INSTALLER.read_bytes()
+
+
+def test_each_repo_is_downloaded_from_its_own_tag(tmp_path, monkeypatch):
     site_packages, user_objects = tmp_path / "site-packages", tmp_path / "user_objects"
     site_packages.mkdir()
     user_objects.mkdir()
@@ -84,7 +110,7 @@ def test_the_components_are_downloaded_from_the_tag(tmp_path, monkeypatch):
     def _download(url, folder, file_name, mkdir=False):
         """Write a zip laid out as GitHub does: the folder of tag 'v9.8.7' is '<repo>-9.8.7'."""
         urls.append(url)
-        repo, ref = re.fullmatch(r"https://github\.com/PH-Tools/(\w+)/archive/refs/\w+/(.+)\.zip", url).groups()
+        repo, ref = re.fullmatch(r"https://github\.com/PH-Tools/(\w+)/archive/refs/tags/(.+)\.zip", url).groups()
         top = "{}-{}".format(repo, re.sub(r"^v(?=\d)", "", ref))
         with zipfile.ZipFile(os.path.join(folder, file_name), "w") as zip_file:
             zip_file.writestr("{}/".format(top), "")
@@ -93,6 +119,8 @@ def test_the_components_are_downloaded_from_the_tag(tmp_path, monkeypatch):
     monkeypatch.setattr(futil, "download_file_by_name", _download)
     installer = _installer_functions(
         HBPH_GH_TAG="v9.8.7",
+        HBPH_PLUS_GH_TAG="v6.5.4",
+        PH_GH_IO_TAG="v3.2.1",
         os=os,
         zipfile=zipfile,
         futil=futil,
@@ -105,9 +133,9 @@ def test_the_components_are_downloaded_from_the_tag(tmp_path, monkeypatch):
 
     assert urls == [
         "https://github.com/PH-Tools/honeybee_grasshopper_ph/archive/refs/tags/v9.8.7.zip",
-        "https://github.com/PH-Tools/honeybee_grasshopper_ph_plus/archive/refs/heads/main.zip",
-        "https://github.com/PH-Tools/PH_GH_Component_IO/archive/refs/heads/main.zip",
+        "https://github.com/PH-Tools/honeybee_grasshopper_ph_plus/archive/refs/tags/v6.5.4.zip",
+        "https://github.com/PH-Tools/PH_GH_Component_IO/archive/refs/tags/v3.2.1.zip",
     ]
-    component = user_objects / "honeybee_grasshopper_ph" / "honeybee_grasshopper_ph.ghuser"
-    assert component.read_text() == "v9.8.7"
+    for repo, tag in (("honeybee_grasshopper_ph", "v9.8.7"), ("honeybee_grasshopper_ph_plus", "v6.5.4")):
+        assert (user_objects / repo / "{}.ghuser".format(repo)).read_text() == tag
     assert [path.name for path in site_packages.iterdir()] == ["PH_GH_Component_IO"]

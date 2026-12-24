@@ -4,14 +4,16 @@
 
 This script parses the Grasshopper .ghx (XML) file and updates:
   1. The package version pins in the 'requirements' panel's UserText element.
-  2. The release tag that the installer downloads the Grasshopper components from.
+  2. The release tags that the installer downloads from GitHub: these components, Honeybee-PH+ and PH_GH_Component_IO.
   3. The Scribble label that displays the release date and version.
 
 Usage:
     python scripts/update_installer_ghx.py \
         --honeybee-ph=1.33.0 \
         --phx=1.57.0 \
-        --release-version=1.18.1
+        --release-version=1.18.1 \
+        --hbph-plus-tag=v2.0.0 \
+        --ph-gh-io-tag=v0.0.8
 
 Only the flags you pass will be updated; others are left unchanged.
 """
@@ -39,8 +41,26 @@ KNOWN_PACKAGES = {
 # The extras of a requirement line, ie: the "[all]" of "PHX[all]>=1.60.0".
 EXTRAS_PATTERN = re.compile(r"^[A-Za-z0-9._-]+\s*(\[[^\]]*\])")
 
-# The line of the installer script that names the release tag to download, ie: HBPH_GH_TAG = 'v2.1.0'
-TAG_PATTERN = re.compile(r"^HBPH_GH_TAG = '[^']*'$", re.MULTILINE)
+
+def release_tag(value):
+    # type: (str) -> str
+    """Return the value if it is a release tag, ie: "v2.1.0". An empty workflow output must not reach the installer."""
+    if not re.fullmatch(r"v\d+\.\d+\.\d+", value):
+        raise argparse.ArgumentTypeError("'{}' is not a release tag such as v2.1.0".format(value))
+    return value
+
+
+def update_tag(content, constant, tag):
+    # type: (str, str, str) -> str
+    """Write a release tag into its line of the installer script, ie: HBPH_GH_TAG = 'v2.1.0'"""
+    pattern = re.compile(r"^{} = '[^']*'$".format(constant), re.MULTILINE)
+    content, found = pattern.subn("{} = '{}'".format(constant, tag), content)
+    if found != 1:
+        print("ERROR: Expected one line \"{} = 'vX.Y.Z'\" in the installer, found {}.".format(constant, found))
+        print("Without it the installer does not download the release {}. Restore that line.".format(tag))
+        sys.exit(1)
+    print("\n{}: {}".format(constant, tag))
+    return content
 
 
 def update_requirements_text(text, updates):
@@ -102,6 +122,12 @@ def main():
         dest="release_version",
         help="Release version for the tag and the Scribble label (e.g. 1.18.1)",
     )
+    parser.add_argument(
+        "--hbph-plus-tag", dest="hbph_plus_tag", type=release_tag, help="Release tag of honeybee_grasshopper_ph_plus"
+    )
+    parser.add_argument(
+        "--ph-gh-io-tag", dest="ph_gh_io_tag", type=release_tag, help="Release tag of PH_GH_Component_IO"
+    )
     parser.add_argument("--installer-path", dest="installer_path", help="Path to .ghx file (default: auto)")
     args = parser.parse_args()
 
@@ -117,7 +143,14 @@ def main():
         if val is not None:
             updates[flag_name] = val
 
-    if not updates and not args.release_version:
+    # The constants of the installer script that name a release tag, and the tags to write there
+    tags = {
+        "HBPH_GH_TAG": "v{}".format(args.release_version) if args.release_version else None,
+        "HBPH_PLUS_GH_TAG": args.hbph_plus_tag,
+        "PH_GH_IO_TAG": args.ph_gh_io_tag,
+    }
+
+    if not updates and not any(tags.values()):
         print("No version updates specified. Nothing to do.")
         return
 
@@ -159,16 +192,16 @@ def main():
             new_content = new_content[: match.start(2)] + new_text + new_content[match.end(2) :]
 
     # ---------------------------------------------------------------
-    # Update the release tag, and the Scribble label with the release date and version
+    # Update the release tags
+    # ---------------------------------------------------------------
+    for constant, tag in tags.items():
+        if tag:
+            new_content = update_tag(new_content, constant, tag)
+
+    # ---------------------------------------------------------------
+    # Update the Scribble label with the release date and version
     # ---------------------------------------------------------------
     if args.release_version:
-        new_content, tags_found = TAG_PATTERN.subn("HBPH_GH_TAG = 'v{}'".format(args.release_version), new_content)
-        if tags_found != 1:
-            print("ERROR: Expected one line \"HBPH_GH_TAG = 'vX.Y.Z'\" in the installer, found {}.".format(tags_found))
-            print("Without it the installer does not download the components of this release. Restore that line.")
-            sys.exit(1)
-        print("\nComponents tag: v{}".format(args.release_version))
-
         today = datetime.now(timezone.utc).strftime("%b %d, %Y").upper()
         new_label = "{} [v{}]".format(today, args.release_version)
 
