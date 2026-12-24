@@ -183,7 +183,7 @@ requirements.txt                         # Version pins (auto-updated by orchest
 hbph_installer.ghx                       # Installer (auto-updated by orchestrator)
 scripts/update_requirements.py           # Helper: updates requirements.txt
 scripts/update_installer_ghx.py          # Helper: updates .ghx version pins
-.github/workflows/tests.yml             # Run tests on every push
+.github/workflows/ci.yml                # Lint and test pushes and PRs
 .github/workflows/release.yml           # Release orchestrator (manual trigger)
 ```
 
@@ -192,7 +192,7 @@ scripts/update_installer_ghx.py          # Helper: updates .ghx version pins
 ```
 pyproject.toml                                # bump-my-version config
 honeybee_ph_plus_rhino/_component_info_.py    # RELEASE_VERSION
-.github/workflows/tests.yml                  # Run tests on every push
+.github/workflows/ci.yml                     # Lint and test pushes and PRs
 .github/workflows/release.yml                # Release (manual or dispatched)
 ```
 

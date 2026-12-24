@@ -8,8 +8,8 @@ Working plans for honeybee_grasshopper_ph. See [`.instructions.md`](.instruction
 
 - `STATUS.md` — master index of active work.
 - `bugs/` — reproduced, root-caused defects awaiting a fix, flat by slug, indexed in `bugs/README.md`.
-- `features/` — plans for new capabilities.
+- `features/` — plans for new capabilities, including `website-consolidation.md` (cross-repo).
+- `refactor/` — plans for restructuring existing code.
 - `archive/` — completed/superseded work, flat by slug, indexed in `archive/README.md`.
-- `website-consolidation.md` — plan to consolidate the PH-Tools web properties (cross-repo).
 
 When an item is done, fold its outcome into `context/`, then move it into `archive/<slug>/` and add a row to `archive/README.md`.

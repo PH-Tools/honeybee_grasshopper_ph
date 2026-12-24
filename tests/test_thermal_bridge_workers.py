@@ -7,7 +7,6 @@ import pytest
 from honeybee.model import Model
 from honeybee.room import Room
 from honeybee_energy_ph.construction.thermal_bridge import PhThermalBridge
-from honeybee_ph.thermal_bridge_collection import ThermalBridgeCollection
 from ladybug_geometry.geometry3d.line import LineSegment3D
 from ladybug_geometry.geometry3d.pointvector import Point3D
 
@@ -115,3 +114,17 @@ def test_regather_after_local_addition_spreads_it(fake_igh) -> None:
 
     after = _segment(fake_igh, [rooms[0], b])
     assert [len(rm.properties.ph.thermal_bridges) for rm in after] == [2, 2]
+
+
+def test_subset_addition_after_bldg_segment_saves_both_memberships(fake_igh) -> None:
+    """GH #118: gather R1 on both HB Rooms, add R2 to one of them, and save without gathering again."""
+    r1, r2 = _create(fake_igh)
+    room_a, room_b = _rooms(2)
+    (room_a,) = GHCompo_AddTBs([room_a], [r1]).run()
+    room_a, room_b = _segment(fake_igh, [room_a, room_b])
+    (room_b,) = GHCompo_AddTBs([room_b], [r2]).run()
+
+    reloaded = Model.from_dict(Model("M", [room_a, room_b]).to_dict())
+
+    runs = [set(rm.properties.ph.thermal_bridges) for rm in reloaded.rooms]
+    assert runs == [{r1.identifier}, {r1.identifier, r2.identifier}]

@@ -31,11 +31,11 @@ aperture count instead of with the number of distinct window types.
 
 ## Evidence
 
-Project 2310 (AEA Emerson Place), same Rhino definition, same geometry, two machines:
+One production project, same Rhino definition, same geometry, two machines:
 
 | | HB-PH ≥ v1.25.2 | HB-PH ≤ v1.25.1 |
 |---|---|---|
-| export | `2310 Emerson Place_260811.hbjson` | `2310 Emerson Place_260812_2.hbjson` |
+| export | `…_260811.hbjson` | `…_260812_2.hbjson` |
 | file size | 14.1 MB | 11.3 MB |
 | apertures | 939 | 939 |
 | **window constructions** | **939** | **79** |
@@ -113,7 +113,7 @@ The correct fix keeps that isolation and removes only the *spurious* uniqueness.
 is installed on one machine and not the other. Confirm the HB-PH version on each machine directly rather than
 inferring it from LBT version.
 
-**Correction (2026-08-26):** the on-disk `2310 Emerson Place_260812_2.hbjson` no longer matches
+**Correction (2026-08-26):** the on-disk `…_260812_2.hbjson` no longer matches
 the evidence table — it is now a byte-size twin of the buggy `…_260812.hbjson` (14.1 MB, 939
 window constructions; mtime 2026-08-12 13:44), evidently overwritten by a buggy-machine export
 after the A/B above was recorded. The clean 79-construction comparator on disk today is
@@ -126,7 +126,7 @@ Two changes, both in `duplicate_aperture_construction()` and its caller:
 
 1. **Fast path — do nothing when nothing changes.** If the psi-install values resolved for this aperture
    already equal those on its current construction, return the aperture untouched. No duplicate, no new
-   identifier. For a model like 2310, where all psi-installs are uniform, this alone restores the pre-v1.25.2
+   identifier. For a model like this one, where all psi-installs are uniform, this alone restores the pre-v1.25.2
    output byte-for-byte.
 
 2. **Content-keyed identifiers with reuse.** When the values *do* differ, derive the new identifier
@@ -164,13 +164,13 @@ tested upstream; today `duplicate_aperture_construction()` sits in a module that
 - Identifiers are stable across repeated runs of the same definition: exporting twice without editing the
   model yields identical construction identifiers (this is what `clean_and_id_ep_string` breaks today).
 - The original construction passed into the component is not mutated.
-- End-to-end on 2310: re-export from an HB-PH build carrying the fix and confirm **79** window constructions
+- End-to-end on that project: re-export from an HB-PH build carrying the fix and confirm **79** window constructions
   and 79 `EnergyWindowMaterialSimpleGlazSys` entries against 939 apertures, with per-type aperture counts
-  unchanged from `2310 Emerson Place_260812_2.hbjson`.
+  unchanged from `…_260812_2.hbjson`.
 
 ## Verification result (2026-08-28)
 
-Run against the current component at 2310's scale — 948 apertures over 79 window types — using the
+Run against the current component at that project's scale — 948 apertures over 79 window types — using the
 real `GHCompo_SetAperturePsiInstallValues` and real Honeybee objects:
 
 ```
@@ -185,8 +185,8 @@ two apertures, same construction, DIFFERENT psi:
 identifiers stable across repeated runs: True
 ```
 
-That covers all five bullets above. It is a synthetic reproduction at 2310's scale rather than a
-re-export of 2310 itself; the real re-export remains available as confirmation but is no longer
+That covers all five bullets above. It is a synthetic reproduction at the project's scale rather than a
+re-export of the project itself; the real re-export remains available as confirmation but is no longer
 load-bearing, since the mechanism it tests for is absent from the codebase.
 
 ## Downstream impact — CONFIRMED, and still open in the field

@@ -13,7 +13,7 @@ Each Grasshopper component is:
 
 2. **GHPython wrapper** — `honeybee_grasshopper_ph/src/HBPH - <Name>.py`. A thin GPL-licensed shim that runs *inside* the canvas: sets `ghenv.Component.Name`, builds `IGH = gh_io.IGH(...)`, instantiates the worker, calls `.run()`, assigns outputs. The `DEV` flag (`set_component_params(ghenv, dev=...)`) toggles a `reload()` of the worker module for live iteration.
 
-3. **Registry entry** — `honeybee_ph_rhino/_component_info_.py` holds `RELEASE_VERSION`, `CATEGORY` (`HB-PH`), `SUB_CATEGORIES`, and `COMPONENT_PARAMS` (per-component NickName / Message / SubCategory). `set_component_params()` reads this to style the component. **Adding or renaming a component requires an entry here**, or `set_component_params` raises `ComponentNameError`.
+3. **Registry entry** — `honeybee_ph_rhino/_component_info_.py` holds `RELEASE_VERSION`, `CATEGORY` (`HB-PH`), `SUB_CATEGORIES`, and `COMPONENT_PARAMS` (per-component NickName / Message / SubCategory). `set_component_params()` reads this to style the component. **Adding or renaming a component requires an entry here.** Nothing raises without one: it loads with no nickname or version message, on the `01 | Model` tab.
 
 `gh_compo_io/__init__.py` re-exports every `GHCompo_*` class so wrappers can `from honeybee_ph_rhino import gh_compo_io`.
 
@@ -39,7 +39,7 @@ Domain subpackages under `gh_compo_io/` group related workers:
 
 `honeybee_grasshopper_ph/user_objects/*.ghuser` are the compiled binaries users install; `src/*.py` is a human-readable scrape of the code embedded in those components, overwritten on every export, so editing it changes nothing in Grasshopper. **You cannot edit `.ghuser` from here** — they are regenerated *inside Grasshopper* by running `src/__HBPH__Util_Update_GHCompos.py`. The util does not export what is on the canvas: it instantiates every `.ghuser` from the **installed** `UserObjects/honeybee_grasshopper_ph/` folder, copies those files into `user_objects/`, and writes each component's embedded code to `src/*.py`. A changed component must first be saved over its installed `.ghuser` (File → Create User Object, same Name, Category `HB-PH`, and SubCategory as the existing file).
 
-A component whose input groups are built at runtime (`gh_io.setup_component_inputs`) only needs a rebuilt `.ghuser` when a group's largest index exceeds the saved node count; renamed or retyped inputs need no rebuild.
+A component whose input groups are built at runtime (`gh_io.setup_component_inputs`) only needs a rebuilt `.ghuser` when a group's largest index exceeds the saved node count; renamed or retyped inputs need no rebuild. In those groups `ComponentInput.name` is the key that looks up the value, and the optional `_nickname` is the label shown on the canvas.
 
 The round-trip:
 

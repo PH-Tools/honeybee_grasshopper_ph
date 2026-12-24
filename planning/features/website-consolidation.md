@@ -1,7 +1,7 @@
 # PH-Tools Website Consolidation Plan
 
 > **Created**: 2026-04-23  
-> **Status**: Planning  
+> **Status**: In progress. Phases 0-5 are done except the items still unchecked below. Section 1 describes the state before the move.  
 > **Issue**: [#75](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/75)  
 > **Goal**: Consolidate PH-Tools web properties into two clean, branded Astro sites sharing the bldgtyp design system.
 
@@ -341,7 +341,7 @@ https://github.com/bldgtyp/branding
 - [x] **6.3** Dreamhost hosting plan already deactivated during Phase 3 — domain is now "DNS Only"
 - [x] **6.4** `dig passivehousetools.com A` returns GitHub Pages IPs — confirmed
 - [x] **6.5** `ftp` and `ssh` A records — already gone (cleared automatically when hosting was deactivated)
-- [ ] **6.6** *(follow-up)* Verify domain registration is set to auto-renew (expires 2027-01-04)
+- [x] **6.6** *(follow-up)* Verify domain registration is renewed: the registry shows it runs to 2028-01-04 (checked 2026-12-24)
 - [x] **6.7** `passivehouse.tools` — N/A, domain not registered (see 3.9)
 
 ---
