@@ -1,7 +1,7 @@
 # PH-Tools Website Consolidation Plan
 
 > **Created**: 2026-04-23  
-> **Status**: In progress. Phases 0-5 are done except the optional and follow-up items still unchecked below. Section 1 describes the state before the move.  
+> **Status**: In progress. Phases 0-5 are done except the items still unchecked below. Section 1 describes the state before the move.  
 > **Issue**: [#75](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/75)  
 > **Goal**: Consolidate PH-Tools web properties into two clean, branded Astro sites sharing the bldgtyp design system.
 

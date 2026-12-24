@@ -1,7 +1,8 @@
 # Plan: Decouple "Dwelling" from `Room.zone` (GH components)
 
 **Status:** Code changes implemented and released, component retired (§8), installed to
-`ladybug_tools/`. Remaining: the PHX smoke test and the REVIVE re-run of the affected model (§6).
+`ladybug_tools/`. Remaining: the PHX smoke test, the REVIVE re-run of the affected model, and the
+`context/` note on `Room.zone` (§6).
 **Issue:** [#74](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/74)
 **Date:** 2026-07-21
 **Author:** Ed May + Claude

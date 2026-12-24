@@ -35,8 +35,8 @@ Type stubs for the Rhino/GH APIs live in `stubs/` (see `stubs/ADDING_MORE_STUBS.
 - Run locally with `.venv/bin/python -m pytest tests/`. Enforced by `.github/workflows/ci.yml` (`lint` + `test`) and `.github/workflows/release.yml` (against the fetched PyPI versions before tagging/publishing).
 - Formatting: `black` + `isort` (line-length 120; `honeybee_grasshopper_ph/` excluded). Geometry and `.ghuser` canvas behavior still require verification inside Rhino/Grasshopper.
 - **Native replays** (`scripts/replay_*.py`) solve the saved components off canvas in Rhino 8 and check the exported HBJSON. Nothing runs them automatically; use them after changing how a component shares or identifies its objects. Start with `replay_every_category.py`; the others each cover one category, or HB Move prefixes.
-  - Run from Rhino 8 ScriptEditor (Python 3) or the Rhino MCP `run_python`, in a disposable Rhino with one empty, unsaved document in metres and no Grasshopper definitions open.
-  - `honeybee_ph` and `PHX` must sit beside this repo; the replays load those checkouts, not the installed packages.
+  - Run from Rhino 8 ScriptEditor (Python 3), or from the Rhino MCP `run_python` with `runpy.run_path(<script>, run_name="__main__")`. Use a disposable Rhino with one empty, unsaved document in metres and no Grasshopper definitions open.
+  - This checkout must be named `honeybee_grasshopper_ph`, with `honeybee_ph` beside it; the replays load those checkouts, not the installed packages. `replay_every_category.py` also needs `PHX` beside it, with its `.venv`.
   - They read `examples/Thermal Bridges - Native.gh` and refuse a changed copy: after re-saving it, update `DIGEST` in `replay_thermal_bridges.py`.
 
 ## Versioning & release (orchestrated — do not hand-edit)

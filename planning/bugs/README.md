@@ -14,7 +14,7 @@ in [GitHub issues](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues).
 ## Conventions
 
 - **Flat by slug:** `planning/bugs/<slug>.md`. Do not nest by date or by area.
-- **Index here:** every defect gets one row above.
+- **Index here:** every defect with a doc gets one row above (item, component, status, issue, doc).
 - Required sections: defect, evidence, root cause, proposed correction, verification.
 - Record what was **ruled out**, with the evidence that ruled it out. Half the cost of a defect like this is
   the second engineer re-investigating a dead end.
