@@ -104,7 +104,19 @@ Check that any library changes (PHX, honeybee_ph, etc.) have been pushed
 and their CI has completed successfully. You can verify on PyPI that the
 latest versions are live.
 
-### Step 2: Run the Release Orchestrator
+`PH_GH_Component_IO` tags itself the same way. Check that the CI run of its last change has completed.
+
+### Step 2: Release PH-Plus, if it changed
+
+The installer downloads the latest Honeybee-PH+ **release**, so release Honeybee-PH+ before this repo:
+
+1. Go to **[honeybee_grasshopper_ph_plus → Actions → "Release Honeybee-PH+"](https://github.com/PH-Tools/honeybee_grasshopper_ph_plus/actions/workflows/release.yml)**
+2. Click **"Run workflow"**, select bump level, run it, and wait until it has completed
+
+On its own this does not reach users who install with `hbph_installer.ghx`. They get it with Step 3, so a
+fix to Honeybee-PH+ alone needs a patch release here too.
+
+### Step 3: Run the Release Orchestrator
 
 1. Go to **[honeybee_grasshopper_ph → Actions → "Release Honeybee-PH"](https://github.com/PH-Tools/honeybee_grasshopper_ph/actions/workflows/release.yml)**
 2. Click **"Run workflow"**
@@ -112,27 +124,21 @@ latest versions are live.
 4. Click **"Run workflow"**
 
 The orchestrator will automatically:
+- Find the latest release tags of `honeybee_grasshopper_ph_plus` and `PH_GH_Component_IO`. It stops if
+  Honeybee-PH+ has components on `main` that are not in a release. Release Honeybee-PH+ (Step 2) and run it
+  again, or tick **"Release even if Honeybee-PH+ has components on main..."** to install its last release
 - Fetch the latest versions of all PH-Tools packages from PyPI
 - Update `requirements.txt` with those versions
 - Bump `RELEASE_VERSION` in `_component_info_.py`
-- Update the `hbph_installer.ghx` with current version pins and the tag of this release
+- Update the `hbph_installer.ghx` with current version pins, the tag of this release and the two tags above
 - Commit everything, create a git tag, and publish a GitHub Release
-
-### Step 3: Release PH-Plus (if needed)
-
-If you also updated `honeybee_grasshopper_ph_plus`:
-
-1. Go to **[honeybee_grasshopper_ph_plus → Actions → "Release Honeybee-PH+"](https://github.com/PH-Tools/honeybee_grasshopper_ph_plus/actions/workflows/release.yml)**
-2. Click **"Run workflow"**, select bump level, run it
 
 ### That's it!
 
 Users who download the new `hbph_installer.ghx` and run it get this release. An installer they saved
 earlier installs the components of its own release, not the new ones (the installers of v2.1.0 and
-earlier still download `main`). Changes merged to
-`honeybee_grasshopper_ph` reach users only with a release. `honeybee_grasshopper_ph_plus` and
-`PH_GH_Component_IO` still come from their `main` branch
-([#151](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/151)).
+earlier still download `main`). Changes merged to `honeybee_grasshopper_ph`, `honeybee_grasshopper_ph_plus`
+or `PH_GH_Component_IO` reach users only with a release of this repo.
 
 ---
 
@@ -187,7 +193,8 @@ honeybee_ph_rhino/_component_info_.py    # RELEASE_VERSION (auto-bumped by orche
 requirements.txt                         # Version pins (auto-updated by orchestrator)
 hbph_installer.ghx                       # Installer (auto-updated by orchestrator)
 scripts/update_requirements.py           # Helper: updates requirements.txt
-scripts/update_installer_ghx.py          # Helper: updates .ghx version pins and release tag
+scripts/update_installer_ghx.py          # Helper: updates .ghx version pins and release tags
+.github/scripts/find_sibling_releases.py # Helper: finds the Honeybee-PH+ and PH_GH_Component_IO tags
 .github/workflows/ci.yml                # Lint and test pushes and PRs
 .github/workflows/release.yml           # Release orchestrator (manual trigger)
 ```

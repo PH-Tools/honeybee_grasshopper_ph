@@ -5,7 +5,8 @@ name: Release Honeybee-PH
 #   1. Fetches the latest published PyPI versions of all PH-Tools libraries
 #   2. Updates requirements.txt with those versions
 #   3. Bumps the RELEASE_VERSION in _component_info_.py
-#   4. Updates the hbph_installer.ghx with the latest version pins and the release tag
+#   4. Updates the hbph_installer.ghx with the latest version pins and the release tags (this repo,
+#      Honeybee-PH+ and PH_GH_Component_IO)
 #   5. Commits, tags, and creates a GitHub Release
 
 on:
@@ -19,6 +20,10 @@ on:
           - patch
           - minor
           - major
+      allow_unreleased_plus:
+        description: "Release even if Honeybee-PH+ has components on main that are not in a release"
+        type: boolean
+        default: false
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -45,6 +50,17 @@ jobs:
 
       - name: Install tools
         run: pip install bump-my-version requests
+
+      # ---------------------------------------------------------------
+      # Find the release tags of the two repos that the installer downloads
+      # from GitHub. Stops if Honeybee-PH+ has unreleased components: the
+      # installer would give users the previous ones.
+      # ---------------------------------------------------------------
+      - name: Find the Honeybee-PH+ and PH_GH_Component_IO releases
+        id: siblings
+        env:
+          ALLOW_UNRELEASED_PLUS: ${{ inputs.allow_unreleased_plus }}
+        run: python3 .github/scripts/find_sibling_releases.py >> "$GITHUB_OUTPUT"
 
       # ---------------------------------------------------------------
       # Fetch the latest version of each PH-Tools package from PyPI
@@ -84,7 +100,7 @@ jobs:
             "PH-units==${{ steps.versions.outputs.PH_units }}" \
             "honeybee-ref==${{ steps.versions.outputs.honeybee_ref }}" \
             honeybee-radiance \
-            "git+https://github.com/PH-Tools/PH_GH_Component_IO.git" \
+            "git+https://github.com/PH-Tools/PH_GH_Component_IO.git@${{ steps.siblings.outputs.ph_gh_io_tag }}" \
             pytest
           PYTHONDONTWRITEBYTECODE=1 python -m pytest -p no:cacheprovider tests/
 
@@ -119,7 +135,7 @@ jobs:
         run: python .github/scripts/check_release_version.py "$NEW_VERSION" honeybee_ph_rhino/_library_version.py SUPPORTED_FORMAT_VERSION
 
       # ---------------------------------------------------------------
-      # Update installer .ghx with latest PyPI versions
+      # Update installer .ghx with latest PyPI versions and release tags
       # ---------------------------------------------------------------
       - name: Update installer
         run: |
@@ -127,7 +143,9 @@ jobs:
             --honeybee-ph=${{ steps.versions.outputs.honeybee_ph }} \
             --phx=${{ steps.versions.outputs.PHX }} \
             --ph-units=${{ steps.versions.outputs.PH_units }} \
-            --release-version=${{ steps.bump.outputs.new_version }}
+            --release-version=${{ steps.bump.outputs.new_version }} \
+            --hbph-plus-tag=${{ steps.siblings.outputs.hbph_plus_tag }} \
+            --ph-gh-io-tag=${{ steps.siblings.outputs.ph_gh_io_tag }}
 
       # ---------------------------------------------------------------
       # Commit all changes, tag, and push
@@ -190,3 +208,5 @@ jobs:
             | PHX | ${{ steps.versions.outputs.PHX }} |
             | PH-units | ${{ steps.versions.outputs.PH_units }} |
             | honeybee-ref | ${{ steps.versions.outputs.honeybee_ref }} |
+            | Honeybee-PH+ components | ${{ steps.siblings.outputs.hbph_plus_tag }} |
+            | PH_GH_Component_IO | ${{ steps.siblings.outputs.ph_gh_io_tag }} |

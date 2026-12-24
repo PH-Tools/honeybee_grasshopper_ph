@@ -596,9 +596,11 @@ except ImportError as e:
 MIN_VER_RHINO = (8, 27)
 MIN_VER_LBT_GH = (1, 9, 1)
 
-# -- The release of 'honeybee_grasshopper_ph' that this installer downloads. The release workflow
-# -- writes this line (scripts/update_installer_ghx.py) and stops if it cannot find it.
+# -- The release of each GitHub repo that this installer downloads. The release workflow writes
+# -- these lines (scripts/update_installer_ghx.py) and stops if it cannot find one of them.
 HBPH_GH_TAG = 'v2.1.0'
+HBPH_PLUS_GH_TAG = 'v2.0.0'
+PH_GH_IO_TAG = 'v0.0.8'
 
 
 # - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -941,7 +943,7 @@ def copy_repo_contents_to_site_packages(_source_directory, _target_directory):
         print('Copying "{}" to:: {}'.format(_dir, _target_directory))
         futil.copy_file_tree(src_dir, os.path.join(_target_directory, _dir))
 
-def get_files_from_github_repo(_github_repo_name, _target_directory, _ref='refs/heads/main'):
+def get_files_from_github_repo(_github_repo_name, _target_directory, _tag):
     # type: (str, str, str) -&gt; None
     """Download, unzip and copy files from a GitHub repo into a target directory.
     
@@ -952,7 +954,7 @@ def get_files_from_github_repo(_github_repo_name, _target_directory, _ref='refs/
         * _target_directory (str): The full path of the directory to put the
             downloaded files in.
             
-        * _ref (str): default='refs/heads/main' The branch or tag to download. ie: 'refs/tags/v2.1.0'
+        * _tag (str): The release tag to download. ie: 'v2.1.0'
     
     Returns:
     --------
@@ -961,7 +963,7 @@ def get_files_from_github_repo(_github_repo_name, _target_directory, _ref='refs/
 
     # -------------------------------------------------------------------------
     # -- Setup all the file and directory paths
-    github_url = "https://github.com/PH-Tools/{}/archive/{}.zip".format(_github_repo_name, _ref)
+    github_url = "https://github.com/PH-Tools/{}/archive/refs/tags/{}.zip".format(_github_repo_name, _tag)
     directory_to_download_to = hb_folders.python_package_path
     name_of_zipfile_to_download = '{}.zip'.format(_github_repo_name)
     downloaded_zip_file_path = os.path.join(directory_to_download_to, name_of_zipfile_to_download)
@@ -1123,7 +1125,7 @@ def install_honeybee_ph(
     get_files_from_github_repo(
         _github_repo_name='honeybee_grasshopper_ph',
         _target_directory=_lbt_python_package_path,
-        _ref='refs/tags/{}'.format(HBPH_GH_TAG)
+        _tag=HBPH_GH_TAG
     )
     copy_grasshopper_components_to_UserObjects(
         _repo_name='honeybee_grasshopper_ph',
@@ -1133,11 +1135,10 @@ def install_honeybee_ph(
     
     # -------------------------------------------------------------------------
     # -- Install the Honeybee-PH+ Grasshopper Components and Libraries from GitHub
-    # -- This repo has its own release tags, so HBPH_GH_TAG does not apply to it.
     get_files_from_github_repo(
         _github_repo_name='honeybee_grasshopper_ph_plus',
         _target_directory=_lbt_python_package_path,
-        _ref='refs/heads/main'
+        _tag=HBPH_PLUS_GH_TAG
     )
     copy_grasshopper_components_to_UserObjects(
         _repo_name='honeybee_grasshopper_ph_plus',
@@ -1150,7 +1151,7 @@ def install_honeybee_ph(
     get_files_from_github_repo(
         _github_repo_name='PH_GH_Component_IO',
         _target_directory=_lbt_python_package_path,
-        _ref='refs/heads/main'
+        _tag=PH_GH_IO_TAG
     )
 
     # -------------------------------------------------------------------------
