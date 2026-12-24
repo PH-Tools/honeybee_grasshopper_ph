@@ -155,7 +155,7 @@ jobs:
           for attempt in 1 2 3; do
             git pull --rebase origin main
             git tag -f "$TAG"
-            if git push --atomic "git@github.com:${GITHUB_REPOSITORY}.git" HEAD:main "refs/tags/$TAG"; then
+            if git push --atomic "git@${GITHUB_SERVER_URL#https://}:${GITHUB_REPOSITORY}.git" HEAD:main "refs/tags/$TAG"; then
               exit 0
             fi
             echo "Push rejected (attempt $attempt); main moved, retrying"
