@@ -36,7 +36,7 @@ def main() -> None:
             sys.exit(
                 f"::error::PyPI has {LIBRARIES[repo]} {version}, but the latest tag of {repo} is {tag}. Nothing was "
                 f"pushed or published. If the CI run of {repo} has just completed, wait a few minutes for PyPI, then "
-                "start a new run. If it failed, start that CI run again first."
+                "start a new run. If its upload failed, publish that library first: its latest tag must be on PyPI."
             )
     for repo, version in versions.items():
         print(f"{repo}={version}")

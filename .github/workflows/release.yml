@@ -142,6 +142,11 @@ jobs:
       - name: Commit and tag
         env:
           TAG: v${{ steps.bump.outputs.new_version }}
+          # -- Read by tests/test_installer.py: the installer must pin these.
+          TESTED_LIBRARIES: >-
+            honeybee-ph==${{ steps.versions.outputs.honeybee_ph }}
+            PHX[all]==${{ steps.versions.outputs.PHX }}
+            PH-units==${{ steps.versions.outputs.PH_units }}
           RELEASE_DEPLOY_KEY: ${{ secrets.RELEASE_DEPLOY_KEY }}
         run: |
           # -- The 'main: CI must pass' ruleset lets the deploy key bypass the required checks. GitHub Actions'

@@ -72,8 +72,11 @@ def test_the_installer_downloads_no_branch():
 
 def test_the_installer_pins_the_libraries_exactly():
     """With '>=', pip gives a new user untested versions, and keeps a newer library when a user goes back."""
-    pinned = [line.split("==")[0] for line in _requirements(INSTALLER) if "==" in line]
-    assert pinned == ["honeybee-ph", "PHX[all]", "PH-units"]
+    pinned = [line for line in _requirements(INSTALLER) if "==" in line]
+    assert [re.sub(r"==\d+\.\d+\.\d+$", "", line) for line in pinned] == ["honeybee-ph", "PHX[all]", "PH-units"]
+    # -- Only the release workflow sets this, before it tags: the versions that its worker tests ran with.
+    tested = os.environ.get("TESTED_LIBRARIES")
+    assert tested is None or pinned == tested.split(), "The installer does not pin the tested versions: " + tested
 
 
 def test_the_release_script_pins_the_libraries_exactly(tmp_path):

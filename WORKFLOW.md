@@ -102,7 +102,8 @@ When you're ready to publish a new version that users can install:
 
 Check that any library changes (PHX, honeybee_ph, etc.) have been pushed
 and their CI has completed successfully. The orchestrator stops if PyPI does not show the latest
-tagged version of a library yet. In that case, wait a few minutes and run it again.
+tagged version of a library. If the library's CI has just completed, wait a few minutes and run it again.
+If its upload to PyPI failed, publish the library first.
 
 `PH_GH_Component_IO` tags itself the same way. Check that the CI run of its last change has completed.
 
@@ -142,7 +143,8 @@ or `PH_GH_Component_IO` reach users only with a release of this repo.
 
 The same is true of the libraries. The installer pins `honeybee-ph`, `PHX` and `PH-units` with `==`, so a
 fix published to PyPI needs a patch release here to reach installer users. In return, users get the versions
-that the release was tested with, and an older installer puts its own versions back. `ladybug-rhino` and `plotly`
+that the release was tested with, and an older installer puts its own versions back (not the installers of
+v2.1.0 and earlier: they use `>=` and keep a newer library). `ladybug-rhino` and `plotly`
 stay on `>=`: other Grasshopper tools use them too, and the installer must not downgrade them.
 
 ---
