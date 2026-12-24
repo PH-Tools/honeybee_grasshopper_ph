@@ -101,8 +101,8 @@ When you're ready to publish a new version that users can install:
 ### Step 1: Ensure all library changes are published
 
 Check that any library changes (PHX, honeybee_ph, etc.) have been pushed
-and their CI has completed successfully. You can verify on PyPI that the
-latest versions are live.
+and their CI has completed successfully. The orchestrator stops if PyPI does not show the latest
+tagged version of a library yet. In that case, wait a few minutes and run it again.
 
 `PH_GH_Component_IO` tags itself the same way. Check that the CI run of its last change has completed.
 
@@ -130,7 +130,7 @@ The orchestrator will automatically:
 - Fetch the latest versions of all PH-Tools packages from PyPI
 - Update `requirements.txt` with those versions
 - Bump `RELEASE_VERSION` in `_component_info_.py`
-- Update the `hbph_installer.ghx` with current version pins, the tag of this release and the two tags above
+- Update the `hbph_installer.ghx` with exact pins (`==`) of the library versions it tested, the tag of this release and the two tags above
 - Commit everything, create a git tag, and publish a GitHub Release
 
 ### That's it!
@@ -139,6 +139,11 @@ Users who download the new `hbph_installer.ghx` and run it get this release. An 
 earlier installs the components of its own release, not the new ones (the installers of v2.1.0 and
 earlier still download `main`). Changes merged to `honeybee_grasshopper_ph`, `honeybee_grasshopper_ph_plus`
 or `PH_GH_Component_IO` reach users only with a release of this repo.
+
+The same is true of the libraries. The installer pins `honeybee-ph`, `PHX` and `PH-units` with `==`, so a
+fix published to PyPI needs a patch release here to reach installer users. In return, users get the versions
+that the release was tested with, and an older installer puts its own versions back. `ladybug-rhino` and `plotly`
+stay on `>=`: other Grasshopper tools use them too, and the installer must not downgrade them.
 
 ---
 
@@ -195,6 +200,7 @@ hbph_installer.ghx                       # Installer (auto-updated by orchestrat
 scripts/update_requirements.py           # Helper: updates requirements.txt
 scripts/update_installer_ghx.py          # Helper: updates .ghx version pins and release tags
 .github/scripts/find_sibling_releases.py # Helper: finds the Honeybee-PH+ and PH_GH_Component_IO tags
+.github/scripts/find_library_versions.py # Helper: finds the library versions on PyPI
 .github/workflows/ci.yml                # Lint and test pushes and PRs
 .github/workflows/release.yml           # Release orchestrator (manual trigger)
 ```

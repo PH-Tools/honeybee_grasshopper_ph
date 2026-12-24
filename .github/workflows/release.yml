@@ -49,7 +49,7 @@ jobs:
           python-version: "3.10"
 
       - name: Install tools
-        run: pip install bump-my-version requests
+        run: pip install bump-my-version
 
       # ---------------------------------------------------------------
       # Find the release tags of the two repos that the installer downloads
@@ -63,29 +63,13 @@ jobs:
         run: python3 .github/scripts/find_sibling_releases.py >> "$GITHUB_OUTPUT"
 
       # ---------------------------------------------------------------
-      # Fetch the latest version of each PH-Tools package from PyPI
+      # Fetch the latest version of each PH-Tools package from PyPI. Stops if
+      # PyPI does not show the latest tagged version yet: the installer pins
+      # these versions exactly.
       # ---------------------------------------------------------------
       - name: Fetch latest PyPI versions
         id: versions
-        run: |
-          python3 -c "
-          import json, os, requests
-
-          packages = {
-              'honeybee_ph': 'honeybee-ph',
-              'PHX':         'PHX',
-              'PH_units':    'PH-units',
-              'honeybee_ref':'honeybee-ref',
-          }
-
-          with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
-              for key, pypi_name in packages.items():
-                  resp = requests.get(f'https://pypi.org/pypi/{pypi_name}/json', timeout=30)
-                  resp.raise_for_status()
-                  version = resp.json()['info']['version']
-                  print(f'  {pypi_name}: {version}')
-                  out.write(f'{key}={version}\n')
-          "
+        run: python3 .github/scripts/find_library_versions.py >> "$GITHUB_OUTPUT"
 
       # ---------------------------------------------------------------
       # Verify worker tests against the fetched PyPI versions before

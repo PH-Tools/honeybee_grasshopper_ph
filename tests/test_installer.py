@@ -27,6 +27,13 @@ def _installer_script() -> str:
     return html.unescape(re.search(r'<item name="CodeInput"[^>]*>(.*?)</item>', content, re.DOTALL).group(1))
 
 
+def _requirements(installer: Path) -> list:
+    """Return the lines of the installer's 'requirements' panel."""
+    content = installer.read_text(encoding="utf-8-sig")
+    panel = re.search(r">requirements</item>.*?<item name=\"UserText\"[^>]*>(.*?)</item>", content, re.DOTALL)
+    return html.unescape(panel.group(1)).split()
+
+
 def _installer_functions(**namespace) -> dict:
     """Return the download functions of the installer. The whole script needs IronPython 2.7 and Rhino."""
     script = _installer_script()
@@ -61,6 +68,28 @@ def test_the_installer_downloads_no_branch():
     script = _installer_script()
     assert "refs/heads" not in script
     assert all(re.fullmatch(r"v\d+\.\d+\.\d+", tag) for _, tag in TAG_LINE.findall(script))
+
+
+def test_the_installer_pins_the_libraries_exactly():
+    """With '>=', pip gives a new user untested versions, and keeps a newer library when a user goes back."""
+    pinned = [line.split("==")[0] for line in _requirements(INSTALLER) if "==" in line]
+    assert pinned == ["honeybee-ph", "PHX[all]", "PH-units"]
+
+
+def test_the_release_script_pins_the_libraries_exactly(tmp_path):
+    """Ladybug Tools installs its own ladybug-rhino, so the installer must not replace it with an older one."""
+    installer = tmp_path / "installer.ghx"
+    content = INSTALLER.read_text(encoding="utf-8-sig")
+    installer.write_text(content.replace("honeybee-ph==", "honeybee-ph&gt;="), encoding="utf-8")
+    flags = ("--honeybee-ph=9.1", "--phx=9.2", "--ph-units=9.3", "--ladybug-rhino=9.4", "--plotly=9.5")
+    assert _update_installer(installer, *flags).returncode == 0
+    assert _requirements(installer) == [
+        "plotly>=9.5",
+        "ladybug-rhino>=9.4",
+        "honeybee-ph==9.1",
+        "PHX[all]==9.2",
+        "PH-units==9.3",
+    ]
 
 
 def test_the_release_script_writes_the_tags(tmp_path):

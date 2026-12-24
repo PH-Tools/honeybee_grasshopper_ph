@@ -510,13 +510,9 @@ EM January 9, 2026
     Args:
         _install: (bool) Set to True to install Honeybee-PH on your computer.
         
-        _hbph_ver: (str): The Version number of the Honeybee-PH package to install from PyPi.
-            Note that if you leave this input empty, the latest version will be installed. For 
-            more details on honeybee-ph version, see https://pypi.org/project/honeybee-ph/
-       
-        _phx_ver: (str): The Version number of the PHX package to install from PyPi.
-            Note that if you leave this input empty, the latest version will be installed. For 
-            more details on honeybee-ph version, see https://pypi.org/project/PHX/
+        _requirements: (list[str]) The Python packages to install from PyPi. The Honeybee-PH, PHX and 
+            PH-units versions are the ones that this release was tested with ("=="). If you have a 
+            newer version, the installer replaces it.
 """
 
 COMPONENT = ghenv.Component # type: ignore
@@ -897,10 +893,10 @@ def pip_install(_package, _lbt_python_exe_path, _lbt_python_package_path, _packa
     found_dist = find_installed_dist_info(
         _package_install_folder_name, package_version, _lbt_python_package_path, _exact=('==' in _package))
     if found_dist:
-        print("Package '{}' (&gt;={}) successfully installed to: {} [found: {}]".format(package_name, package_version, _lbt_python_package_path, found_dist))
+        print("Package '{}' successfully installed to: {} [found: {}]".format(_package, _lbt_python_package_path, found_dist))
     else:
-        print("ERROR: Package '{}' (&gt;={}) failed to install to: {}".format(package_name, package_version, _lbt_python_package_path))
-        print("ERROR: Could not find any {}-*.dist-info with version &gt;= {} in {}".format(_package_install_folder_name, package_version, _lbt_python_package_path))
+        print("ERROR: Package '{}' failed to install to: {}".format(_package, _lbt_python_package_path))
+        print("ERROR: Could not find a {}-*.dist-info for '{}' in {}".format(_package_install_folder_name, _package, _lbt_python_package_path))
         print("ERROR: {}".format(str(stderr)))
         print("ERROR: {}".format(str(stdout)))
 
@@ -1351,9 +1347,9 @@ EM January 9, 2026</item>
                     <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
                     <item name="UserText" type_name="gh_string" type_code="10">plotly&gt;=5.24.1
 ladybug-rhino&gt;=1.44.9
-honeybee-ph&gt;=2.0.3
-PHX[all]&gt;=2.1.28
-PH-units&gt;=1.5.43</item>
+honeybee-ph==2.0.3
+PHX[all]==2.1.28
+PH-units==1.5.43</item>
                   </items>
                   <chunks count="2">
                     <chunk name="Attributes">
