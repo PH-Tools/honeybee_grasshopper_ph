@@ -4,7 +4,8 @@
 
 This script parses the Grasshopper .ghx (XML) file and updates:
   1. The package version pins in the 'requirements' panel's UserText element.
-  2. The Scribble label that displays the release date and version.
+  2. The release tag that the installer downloads the Grasshopper components from.
+  3. The Scribble label that displays the release date and version.
 
 Usage:
     python scripts/update_installer_ghx.py \
@@ -37,6 +38,9 @@ KNOWN_PACKAGES = {
 
 # The extras of a requirement line, ie: the "[all]" of "PHX[all]>=1.60.0".
 EXTRAS_PATTERN = re.compile(r"^[A-Za-z0-9._-]+\s*(\[[^\]]*\])")
+
+# The line of the installer script that names the release tag to download, ie: HBPH_GH_TAG = 'v2.1.0'
+TAG_PATTERN = re.compile(r"^HBPH_GH_TAG = '[^']*'$", re.MULTILINE)
 
 
 def update_requirements_text(text, updates):
@@ -94,7 +98,9 @@ def main():
     parser.add_argument("--ladybug-rhino", dest="ladybug_rhino", help="ladybug-rhino version")
     parser.add_argument("--plotly", dest="plotly", help="plotly version")
     parser.add_argument(
-        "--release-version", dest="release_version", help="Release version for the Scribble label (e.g. 1.18.1)"
+        "--release-version",
+        dest="release_version",
+        help="Release version for the tag and the Scribble label (e.g. 1.18.1)",
     )
     parser.add_argument("--installer-path", dest="installer_path", help="Path to .ghx file (default: auto)")
     args = parser.parse_args()
@@ -153,9 +159,16 @@ def main():
             new_content = new_content[: match.start(2)] + new_text + new_content[match.end(2) :]
 
     # ---------------------------------------------------------------
-    # Update the Scribble label with the release date and version
+    # Update the release tag, and the Scribble label with the release date and version
     # ---------------------------------------------------------------
     if args.release_version:
+        new_content, tags_found = TAG_PATTERN.subn("HBPH_GH_TAG = 'v{}'".format(args.release_version), new_content)
+        if tags_found != 1:
+            print("ERROR: Expected one line \"HBPH_GH_TAG = 'vX.Y.Z'\" in the installer, found {}.".format(tags_found))
+            print("Without it the installer does not download the components of this release. Restore that line.")
+            sys.exit(1)
+        print("\nComponents tag: v{}".format(args.release_version))
+
         today = datetime.now(timezone.utc).strftime("%b %d, %Y").upper()
         new_label = "{} [v{}]".format(today, args.release_version)
 

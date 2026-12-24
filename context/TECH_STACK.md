@@ -42,7 +42,8 @@ Type stubs for the Rhino/GH APIs live in `stubs/` (see `stubs/ADDING_MORE_STUBS.
 ## Versioning & release (orchestrated — do not hand-edit)
 
 - `RELEASE_VERSION` (`_component_info_.py`), the `requirements.txt` pins, and `hbph_installer.ghx` are **auto-updated by the release orchestrator** (`.github/workflows/release.yml`, manual `workflow_dispatch`): it fetches the latest PyPI versions of the PH-Tools libs, updates those three, bumps via `bump-my-version`, tags, and cuts a GitHub Release.
-- Pushing to `main` does **not** release (unlike the PyPI library repos).
+- The installer of release `vX.Y.Z` downloads this repo's components from the tag `vX.Y.Z`. `scripts/update_installer_ghx.py` writes the tag into the `HBPH_GH_TAG` line of the installer's script, and the workflow runs `tests/test_installer.py` before it commits. `honeybee_grasshopper_ph_plus` and `PH_GH_Component_IO` still come from their `main` branch (#151). `hbph_installer_v1.ghx` pins everything by commit and is not updated.
+- Pushing to `main` does **not** release (unlike the PyPI library repos), and does not reach users: they get it from the installer of the next release.
 - Full ecosystem build/release detail: `WORKFLOW.md` (repo root).
 
 ## Docs

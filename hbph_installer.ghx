@@ -392,7 +392,7 @@ NOTE: The Honeybee-PH Plugin is currently compatible with Ladybug Tools version 
                     <item name="Size" type_name="gh_single" type_code="5">15</item>
                     <item name="Text" type_name="gh_string" type_code="10">Once installed, please reboot Rhino for the new plugins to become available. 
 After install, you no longer need this .GH file, and can safely discard it.
-If you run this again in the future, this installer will overwrite any existing Honeybee-PH installation with the latest version.</item>
+If you run this again in the future, this installer will overwrite any existing Honeybee-PH installation with the version of this installer.</item>
                   </items>
                   <chunks count="1">
                     <chunk name="Attributes">
@@ -500,7 +500,7 @@ If you run this again in the future, this installer will overwrite any existing 
 This component installs/updates all of the 'Honeybee-PH' plugin libraries for Ladybug Tools.
 Please make sure that you have Ladybug-Tools with Honeybee-Energy ALREADY fully installed BEFORE
 proceeding with this installation. Make sure you are connected to the internet in 
-order to download the latest version of the plugin libraries and components.
+order to download the plugin libraries and components.
 -
 This tool will download and install several new libraries into the Ladybug-Tools
 python interpreter, and will download and install new Grasshopper components which
@@ -536,6 +536,7 @@ import os
 import sys
 import json
 import subprocess
+import zipfile
 
 try:
     import ctypes
@@ -594,6 +595,10 @@ except ImportError as e:
 # -- Required Versions
 MIN_VER_RHINO = (8, 27)
 MIN_VER_LBT_GH = (1, 9, 1)
+
+# -- The release of 'honeybee_grasshopper_ph' that this installer downloads. The release workflow
+# -- writes this line (scripts/update_installer_ghx.py) and stops if it cannot find it.
+HBPH_GH_TAG = 'v2.1.0'
 
 
 # - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -908,8 +913,8 @@ def pip_install(_package, _lbt_python_exe_path, _lbt_python_package_path, _packa
 # -- GitHub
 
 
-def copy_repo_contents_to_site_packages(_source_directory, _target_directory, _branch):
-    # type: (str, str, str) -&gt; None
+def copy_repo_contents_to_site_packages(_source_directory, _target_directory):
+    # type: (str, str) -&gt; None
     """Copy a directory's contents to the Ladybug Tools site-packages directory.
     
     Arguments:
@@ -936,7 +941,7 @@ def copy_repo_contents_to_site_packages(_source_directory, _target_directory, _b
         print('Copying "{}" to:: {}'.format(_dir, _target_directory))
         futil.copy_file_tree(src_dir, os.path.join(_target_directory, _dir))
 
-def get_files_from_github_repo(_github_repo_name, _target_directory, _branch='main'):
+def get_files_from_github_repo(_github_repo_name, _target_directory, _ref='refs/heads/main'):
     # type: (str, str, str) -&gt; None
     """Download, unzip and copy files from a GitHub repo into a target directory.
     
@@ -947,7 +952,7 @@ def get_files_from_github_repo(_github_repo_name, _target_directory, _branch='ma
         * _target_directory (str): The full path of the directory to put the
             downloaded files in.
             
-        * _branch (str): default='main' The target branch name to download.
+        * _ref (str): default='refs/heads/main' The branch or tag to download. ie: 'refs/tags/v2.1.0'
     
     Returns:
     --------
@@ -956,11 +961,10 @@ def get_files_from_github_repo(_github_repo_name, _target_directory, _branch='ma
 
     # -------------------------------------------------------------------------
     # -- Setup all the file and directory paths
-    github_url = "https://github.com/PH-Tools/{}/archive/refs/heads/{}.zip".format(_github_repo_name, _branch)
+    github_url = "https://github.com/PH-Tools/{}/archive/{}.zip".format(_github_repo_name, _ref)
     directory_to_download_to = hb_folders.python_package_path
     name_of_zipfile_to_download = '{}.zip'.format(_github_repo_name)
     downloaded_zip_file_path = os.path.join(directory_to_download_to, name_of_zipfile_to_download)
-    temp_unzip_directory = os.path.join(directory_to_download_to, "{}-{}".format(_github_repo_name, _branch))
     
     # -------------------------------------------------------------------------
     #-- Try and download the Github Repo as a .zip file
@@ -985,10 +989,13 @@ def get_files_from_github_repo(_github_repo_name, _target_directory, _branch='ma
     # -------------------------------------------------------------------------
     # -- Try and unzip the downloaded file
     try:
+        # -- Read the folder name from the zip: GitHub names the folder of tag 'v2.1.0' "...-2.1.0"
+        with zipfile.ZipFile(downloaded_zip_file_path) as zip_file:
+            temp_unzip_directory = os.path.join(directory_to_download_to, zip_file.namelist()[0].split('/')[0])
         print("Unzipping:: {}\nto:: {}".format(downloaded_zip_file_path, temp_unzip_directory))
         futil.unzip_file(downloaded_zip_file_path, directory_to_download_to, mkdir=True)
     except Exception as e:
-        msg = "There was an error unzipping: {} to {}.\n{}".format(downloaded_zip_file_path, temp_unzip_directory, e)
+        msg = "There was an error unzipping: {} to {}.\n{}".format(downloaded_zip_file_path, directory_to_download_to, e)
         raise Exception(msg)
     print("{} successfully unzipped to {}".format(downloaded_zip_file_path, temp_unzip_directory))
 
@@ -996,7 +1003,7 @@ def get_files_from_github_repo(_github_repo_name, _target_directory, _branch='ma
     # -- Copy the unzipped files/folders over to the Ladybug site-packages folder
     try:
         print("Copying {} to {}".format(temp_unzip_directory, _target_directory))
-        copy_repo_contents_to_site_packages(temp_unzip_directory, _target_directory, _branch)
+        copy_repo_contents_to_site_packages(temp_unzip_directory, _target_directory)
     except Exception as e:
         raise Exception(
             "Failed to copy {} to {}. Close any other Rhino, then run this installer again.\n{}".format(
@@ -1073,20 +1080,19 @@ def copy_grasshopper_components_to_UserObjects(_repo_name, _download_directory, 
 
 def install_honeybee_ph(
     _requirements,
-    _hbph_gh_branch,
+    _hbph_gh_tag,
     _lbt_python_exe_path,
     _lbt_python_package_path,
     _env=None
 ):
-    # type: (list[str], Optional[str], str, str, Optional[Dict]) -&gt; None
+    # type: (list[str], str, str, str, Optional[Dict]) -&gt; None
     """Install Honeybee-PH and PHX Packages from PIP, then download Grasshopper components from Github.
     
     Arguments:
     ----------
         * _requirements (list[str]): A list of pacakges to pip-install from PyPi
     
-        * _hbph_gh_branch (Optional[str]): The name of the 'honeybee_grasshopper_ph' Github branch to
-            install. If None is supplied, 'main' will be used.
+        * _hbph_gh_tag (str): The release tag of 'honeybee_grasshopper_ph' to install. ie: 'v2.1.0'
         
         * _lbt_python_exe_path (str): The path to the Ladybug Tools python.exe
         
@@ -1120,7 +1126,7 @@ def install_honeybee_ph(
     get_files_from_github_repo(
         _github_repo_name='honeybee_grasshopper_ph',
         _target_directory=_lbt_python_package_path,
-        _branch=_hbph_gh_branch or 'main'
+        _ref='refs/tags/{}'.format(_hbph_gh_tag)
     )
     copy_grasshopper_components_to_UserObjects(
         _repo_name='honeybee_grasshopper_ph',
@@ -1130,10 +1136,11 @@ def install_honeybee_ph(
     
     # -------------------------------------------------------------------------
     # -- Install the Honeybee-PH+ Grasshopper Components and Libraries from GitHub
+    # -- This repo has its own release tags, so HBPH_GH_TAG does not apply to it.
     get_files_from_github_repo(
         _github_repo_name='honeybee_grasshopper_ph_plus',
         _target_directory=_lbt_python_package_path,
-        _branch=_hbph_gh_branch or 'main'
+        _ref='refs/heads/main'
     )
     copy_grasshopper_components_to_UserObjects(
         _repo_name='honeybee_grasshopper_ph_plus',
@@ -1146,7 +1153,7 @@ def install_honeybee_ph(
     get_files_from_github_repo(
         _github_repo_name='PH_GH_Component_IO',
         _target_directory=_lbt_python_package_path,
-        _branch='main'
+        _ref='refs/heads/main'
     )
 
     # -------------------------------------------------------------------------
@@ -1172,7 +1179,7 @@ check_system_setup()
 if _install:
     install_honeybee_ph(
         _requirements,
-        _hbph_gh_branch=None,
+        _hbph_gh_tag=HBPH_GH_TAG,
         _lbt_python_exe_path=hb_folders.python_exe_path,
         _lbt_python_package_path=hb_folders.python_package_path,
         _env=CUSTOM_ENV
@@ -1186,7 +1193,7 @@ else:
                     <item name="Description" type_name="gh_string" type_code="10">This component installs/updates all of the 'Honeybee-PH' plugin libraries for Ladybug Tools.
 Please make sure that you have Ladybug-Tools with Honeybee-Energy ALREADY fully installed BEFORE
 proceeding with this installation. Make sure you are connected to the internet in 
-order to download the latest version of the plugin libraries and components.
+order to download the plugin libraries and components.
 -
 This tool will download and install several new libraries into the Ladybug-Tools
 python interpreter, and will download and install new Grasshopper components which
