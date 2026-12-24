@@ -71,3 +71,12 @@ def test_any_other_exception_is_raised_as_before(fake_igh, monkeypatch, is_new_p
 
     with pytest.raises(OSError, match="No HBJSON file"):
         _balloons(fake_igh, monkeypatch, _fail, is_new_phx=is_new_phx)
+
+
+@pytest.mark.skipif(not hasattr(PHX.run, "read_phpp_messages"), reason="the installed PHX does not mark its messages")
+def test_the_real_phx_reader_gives_what_the_component_expects(fake_igh, monkeypatch) -> None:
+    read_phpp_messages = PHX.run.read_phpp_messages
+    monkeypatch.setitem(globals(), "_read_messages", read_phpp_messages)
+    stdout = 'Reading: A1\nPHX-MESSAGE {"level": "remark", "text": "A copy."}\nPHX-MESSAGE {"level": "warning", "text": "Long."}'
+
+    assert _balloons(fake_igh, monkeypatch, lambda *_: (stdout, "")) == [("remark", "A copy."), ("warning", "Long.")]
