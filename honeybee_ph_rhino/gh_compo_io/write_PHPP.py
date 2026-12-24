@@ -27,6 +27,15 @@ except ImportError as e:
 
 
 class GHCompo_WriteToPHPP(object):
+    # -- PHX starts this warning with this name, in every version.
+    VERSION_WARNING = "PHPPVersionWarning:"
+    VERSION_ADVICE = (
+        "Warning: It appears that the PHPP Version and the PHI "
+        "Certification Version do not match? If you are writing to a "
+        "PHPP v10, be sure to add a 'HBPH PHI-Certification' component to the "
+        "'Building Segment', and set the '_phpp_version' to '10'."
+    )
+
     def __init__(self, _IGH, _hb_json_file, _activate_variants, _write, _clear_stale=False):
         # type: (gh_io.IGH, str, str, bool, Optional[bool]) -> None
         self.IGH = _IGH
@@ -48,25 +57,42 @@ class GHCompo_WriteToPHPP(object):
 
     def run(self):
         # type: () -> None
-        if self.write and self.hb_json_file:
-            hb_python_site_packages = honeybee.config.folders.python_package_path
-            stdout, stderr = run.write_hbjson_to_phpp(
-                self.hb_json_file, hb_python_site_packages, self.activate_variants, self.clear_stale
-            )
-            self.check_for_verification_version_warning(stdout)
-        else:
-            msg = "Please open a valid PHPP file in Excel, and set '_write' to True."
-            self.IGH.warning(msg)
+        if not (self.write and self.hb_json_file):
+            self.IGH.warning("Please open a valid PHPP file in Excel, and set '_write' to True.")
+            return None
 
-    def check_for_verification_version_warning(self, _stdout):
+        try:
+            stdout, _ = run.write_hbjson_to_phpp(
+                self.hb_json_file,
+                honeybee.config.folders.python_package_path,
+                self.activate_variants,
+                self.clear_stale,
+            )
+        except getattr(run, "PHPPExportError", ()) as e:  # -- An older PHX does not have it
+            self.show_warnings(e.stdout)
+            self.IGH.error(str(e))
+            return None
+
+        self.show_warnings(stdout)
+        return None
+
+    def show_warnings(self, _stdout):
         # type: (str) -> None
-        for line in _stdout.split("\n"):
-            if "PHPPVersionWarning:" in line:
-                msg = (
-                    "Warning: It appears that the PHPP Version and the PHI "
-                    "Certification Version do not match? If you are writing to a "
-                    "PHPP v10, be sure to add a 'HBPH PHI-Certification' component to the "
-                    "'Building Segment', and set the '_phpp_version' to '10'."
-                )
-                self.IGH.warning(msg)
-                return None
+        """Show each different warning of the export once, with a count if there are several."""
+        read_phpp_warnings = getattr(run, "read_phpp_warnings", None)
+        if read_phpp_warnings is None:
+            # -- An older PHX does not mark its warnings.
+            if any(self.VERSION_WARNING in line for line in _stdout.split("\n")):
+                self.IGH.warning(self.VERSION_ADVICE)
+            return None
+
+        warnings = read_phpp_warnings(_stdout)
+        for i, text in enumerate(warnings):
+            if text in warnings[:i]:
+                continue
+            count = warnings.count(text)
+            message = text if count == 1 else "{} (x{})".format(text, count)
+            if self.VERSION_WARNING in text:
+                message = "{}\n{}".format(message, self.VERSION_ADVICE)
+            self.IGH.warning(message)
+        return None
