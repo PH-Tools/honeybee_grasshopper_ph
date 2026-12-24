@@ -100,7 +100,7 @@ jobs:
             "PH-units==${{ steps.versions.outputs.PH_units }}" \
             "honeybee-ref==${{ steps.versions.outputs.honeybee_ref }}" \
             honeybee-radiance \
-            "git+https://github.com/PH-Tools/PH_GH_Component_IO.git@${{ steps.siblings.outputs.ph_gh_io_tag }}" \
+            "git+https://github.com/PH-Tools/PH_GH_Component_IO.git@refs/tags/${{ steps.siblings.outputs.ph_gh_io_tag }}" \
             pytest
           PYTHONDONTWRITEBYTECODE=1 python -m pytest -p no:cacheprovider tests/
 

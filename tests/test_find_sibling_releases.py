@@ -41,9 +41,30 @@ def test_a_repo_without_a_release_stops_the_run(tmp_path):
 
 
 def test_only_changed_components_count_as_unreleased(repo):
-    _commit(repo, "context/notes.md")
+    _commit(repo, "context/notes.txt")
+    _commit(repo, "honeybee_ph_plus_rhino/phpp/.index.md")
     assert find.unreleased_files(str(repo), "v1.10.0", find.PLUS_COMPONENTS) == []
     _commit(repo, "honeybee_grasshopper_ph_plus/user_objects/new.ghuser")
     assert find.unreleased_files(str(repo), "v1.10.0", find.PLUS_COMPONENTS) == [
         "honeybee_grasshopper_ph_plus/user_objects/new.ghuser"
     ]
+
+
+def test_unreleased_components_stop_the_release_unless_allowed(repo, monkeypatch, capsys):
+    monkeypatch.setattr(find, "PLUS_URL", str(repo))
+    monkeypatch.setattr(find, "IO_URL", str(repo))
+    outputs = "hbph_plus_tag=v1.10.0\nph_gh_io_tag=v1.10.0\n"
+    monkeypatch.setenv("ALLOW_UNRELEASED_PLUS", "false")
+    find.main()
+    assert capsys.readouterr() == (outputs, "")
+
+    _commit(repo, "honeybee_ph_plus_rhino/second.py")
+    with pytest.raises(SystemExit, match="Release Honeybee-PH\\+ first"):
+        find.main()
+    assert capsys.readouterr().out == ""
+
+    monkeypatch.setenv("ALLOW_UNRELEASED_PLUS", "true")
+    find.main()
+    captured = capsys.readouterr()
+    assert captured.out == outputs
+    assert "::warning::" in captured.err

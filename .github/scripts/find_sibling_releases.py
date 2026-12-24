@@ -33,13 +33,14 @@ def latest_tag(url: str) -> str:
 
 
 def unreleased_files(url: str, tag: str, folders: "tuple[str, ...]") -> "list[str]":
-    """Return the files in these folders that differ between the tag and 'main'."""
+    """Return the files in these folders that differ between the tag and 'main', Markdown notes left out."""
     with tempfile.TemporaryDirectory() as clone:
         _git("clone", "--quiet", "--bare", "--filter=blob:none", url, clone)
-        return _git("-C", clone, "diff", "--name-only", "--no-renames", tag, "main", "--", *folders).splitlines()
+        paths = (*folders, ":(exclude,glob)**/*.md")
+        return _git("-C", clone, "diff", "--name-only", "--no-renames", tag, "main", "--", *paths).splitlines()
 
 
-if __name__ == "__main__":
+def main() -> None:
     plus_tag = latest_tag(PLUS_URL)
     files = unreleased_files(PLUS_URL, plus_tag, PLUS_COMPONENTS)
     if files:
@@ -51,5 +52,9 @@ if __name__ == "__main__":
                 "components on main that are not in a release'."
             )
         print(f"::warning::{message} This release installs {plus_tag}.", file=sys.stderr)
-    print(f"hbph_plus_tag={plus_tag}")
-    print(f"ph_gh_io_tag={latest_tag(IO_URL)}")
+    io_tag = latest_tag(IO_URL)
+    print(f"hbph_plus_tag={plus_tag}\nph_gh_io_tag={io_tag}")
+
+
+if __name__ == "__main__":
+    main()
