@@ -32,9 +32,11 @@ jobs:
     permissions:
       contents: write
     steps:
+      # -- The version commit and tag are pushed with a deploy key: the 'main: CI must pass' ruleset lets
+      # -- that key bypass the required checks. GitHub Actions' own token cannot bypass a repository ruleset.
       - uses: actions/checkout@v6
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+          ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
           fetch-depth: 0
 
       - uses: actions/setup-python@v6
