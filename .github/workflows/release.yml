@@ -32,11 +32,11 @@ jobs:
     permissions:
       contents: write
     steps:
-      # -- The version commit and tag are pushed with a deploy key: the 'main: CI must pass' ruleset lets
-      # -- that key bypass the required checks. GitHub Actions' own token cannot bypass a repository ruleset.
+      # -- No credentials stay on the runner: dependencies, builds and tests run in this job. The push step
+      # -- alone uses the deploy key, and this public repository needs none to fetch.
       - uses: actions/checkout@v6
         with:
-          ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
+          persist-credentials: false
           fetch-depth: 0
 
       - uses: actions/setup-python@v6
@@ -138,13 +138,24 @@ jobs:
       - name: Commit and tag
         env:
           TAG: v${{ steps.bump.outputs.new_version }}
+          RELEASE_DEPLOY_KEY: ${{ secrets.RELEASE_DEPLOY_KEY }}
         run: |
+          # -- The 'main: CI must pass' ruleset lets the deploy key bypass the required checks. GitHub Actions'
+          # -- own token cannot bypass a repository ruleset.
+          if [ -z "$RELEASE_DEPLOY_KEY" ]; then
+            echo "::error::Secret RELEASE_DEPLOY_KEY is empty. Add a write deploy key to the repository and store its private key in that secret."
+            exit 1
+          fi
+          key="$RUNNER_TEMP/release_deploy_key"
+          trap 'rm -f "$key"' EXIT
+          (umask 077 && printf '%s\n' "$RELEASE_DEPLOY_KEY" > "$key")
+          export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
           git add -A
           git commit -m "release: Honeybee-PH $TAG [skip ci]"
           for attempt in 1 2 3; do
             git pull --rebase origin main
             git tag -f "$TAG"
-            if git push --atomic origin HEAD:main "refs/tags/$TAG"; then
+            if git push --atomic "git@github.com:${GITHUB_REPOSITORY}.git" HEAD:main "refs/tags/$TAG"; then
               exit 0
             fi
             echo "Push rejected (attempt $attempt); main moved, retrying"
