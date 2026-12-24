@@ -115,7 +115,7 @@ The orchestrator will automatically:
 - Fetch the latest versions of all PH-Tools packages from PyPI
 - Update `requirements.txt` with those versions
 - Bump `RELEASE_VERSION` in `_component_info_.py`
-- Update the `hbph_installer.ghx` with current version pins
+- Update the `hbph_installer.ghx` with current version pins and the tag of this release
 - Commit everything, create a git tag, and publish a GitHub Release
 
 ### Step 3: Release PH-Plus (if needed)
@@ -127,7 +127,12 @@ If you also updated `honeybee_grasshopper_ph_plus`:
 
 ### That's it!
 
-Users running the installer will now get the latest versions of everything.
+Users who download the new `hbph_installer.ghx` and run it get this release. An installer they saved
+earlier installs the components of its own release, not the new ones (the installers of v2.1.0 and
+earlier still download `main`). Changes merged to
+`honeybee_grasshopper_ph` reach users only with a release. `honeybee_grasshopper_ph_plus` and
+`PH_GH_Component_IO` still come from their `main` branch
+([#151](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/151)).
 
 ---
 
@@ -182,7 +187,7 @@ honeybee_ph_rhino/_component_info_.py    # RELEASE_VERSION (auto-bumped by orche
 requirements.txt                         # Version pins (auto-updated by orchestrator)
 hbph_installer.ghx                       # Installer (auto-updated by orchestrator)
 scripts/update_requirements.py           # Helper: updates requirements.txt
-scripts/update_installer_ghx.py          # Helper: updates .ghx version pins
+scripts/update_installer_ghx.py          # Helper: updates .ghx version pins and release tag
 .github/workflows/ci.yml                # Lint and test pushes and PRs
 .github/workflows/release.yml           # Release orchestrator (manual trigger)
 ```

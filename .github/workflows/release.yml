@@ -5,7 +5,7 @@ name: Release Honeybee-PH
 #   1. Fetches the latest published PyPI versions of all PH-Tools libraries
 #   2. Updates requirements.txt with those versions
 #   3. Bumps the RELEASE_VERSION in _component_info_.py
-#   4. Updates the hbph_installer.ghx with the latest version pins
+#   4. Updates the hbph_installer.ghx with the latest version pins and the release tag
 #   5. Commits, tags, and creates a GitHub Release
 
 on:
@@ -133,6 +133,8 @@ jobs:
       # main can move while this job runs (a PR merged after checkout), so
       # rebase onto the current tip before tagging, and push branch + tag
       # atomically so a rejected push never leaves an orphan tag.
+      # The worker tests ran before the bump, and this commit skips CI, so the
+      # installer is tested here, as it will be published: it must name this tag.
       - name: Commit and tag
         env:
           TAG: v${{ steps.bump.outputs.new_version }}
@@ -141,6 +143,7 @@ jobs:
           git commit -m "release: Honeybee-PH $TAG [skip ci]"
           for attempt in 1 2 3; do
             git pull --rebase origin main
+            PYTHONDONTWRITEBYTECODE=1 python -m pytest -p no:cacheprovider tests/test_installer.py
             git tag -f "$TAG"
             if git push --atomic origin HEAD:main "refs/tags/$TAG"; then
               exit 0
