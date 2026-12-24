@@ -15,11 +15,11 @@ a METr export placing Psi=0 on mulled edges.
 **Remaining: none.** Steps 1-3 of §4 DONE 2026-08-12. Release-pin bumps DONE
 (`requirements.txt` pins honeybee-ph>=1.33.56, PHX>=1.56.95 — both past the PR-#87 /
 PR-#80 releases). #59 and honeybee_ph #51 both CLOSED. §4 step 4's construction-count
-check was run 2026-08-28 at 2310's scale against the current component — 948 apertures
+check was run 2026-08-28 at production-project scale against the current component — 948 apertures
 over 79 types produced exactly **79** constructions, with no cross-contamination
 between apertures carrying different psi values and stable identifiers across repeated
 runs. Evidence in `aperture-construction-duplication.md` §"Verification result".
-A literal 2310 re-export remains available as confirmation but is not load-bearing:
+A literal re-export of that project remains available as confirmation but is not load-bearing:
 `duplicate_aperture_construction()` is absent from the codebase.
 **One field consequence is tracked separately** and is NOT part of this refactor:
 models exported with v1.25.2 - v1.32.x carry inflated window-type tables into
@@ -62,7 +62,7 @@ Worker: `honeybee_ph_rhino/gh_compo_io/apertures/win_set_psi_install_values.py`.
 Today (v1.25.2+): duplicates the aperture, **duplicates the whole window construction** with a
 uuid-suffixed identifier (`duplicate_aperture_construction()`, `:81-111`), duplicates the PH
 frame, and mutates `psi_install` on the copy. This is bug #59: constructions grow with aperture
-count (939 vs 79 on project 2310).
+count (939 vs 79 on one production project).
 
 After: the component duplicates the aperture and sets the per-edge install-type slots on
 `aperture.properties.ph`. **It never touches the construction.**
@@ -107,7 +107,7 @@ deliberately not implemented — a zero-Ψ value is the "off" state; see primary
 This refactor is the fix. When it ships:
 
 - Re-run the §Verification checks in `aperture-construction-duplication.md` — in
-  particular the 2310 end-to-end: 939 apertures ⇒ **79** window constructions and 79
+  particular the production-project end-to-end: 939 apertures ⇒ **79** window constructions and 79
   `EnergyWindowMaterialSimpleGlazSys`, identifiers stable across repeated exports, original
   constructions never mutated.
 - The bug doc's "proposed correction" (content-keyed construction dedup inside the component)
@@ -133,7 +133,7 @@ The Python side is complete, including pre-drafted canvas wrapper code. In Rhino
 3. Run `src/__HBPH__Util_Update_GHCompos.py` on the canvas; commit the regenerated
    `src/*.py` + `user_objects/*.ghuser`.
 4. After the release orchestrator bumps `requirements.txt` (needs honeybee-ph ≥ the PR-#87
-   release and PHX ≥ the PR-#80 release): re-export project 2310 and verify **79** window
+   release and PHX ≥ the PR-#80 release): re-export the affected production project and verify **79** window
    constructions / 79 `EnergyWindowMaterialSimpleGlazSys` against 939 apertures, stable
    identifiers across repeated exports (bug doc §Verification).
 5. Close [#59](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/59) (mechanism

@@ -1,0 +1,16 @@
+.claude/
+__pycache__/
+.env
+*.rst
+*.doctree
+*.pickle
+/docs/_build/docs/
+pytest-coverage.txt
+*.venv/*
+.DS_Store
+.vscode
+_coverage_html
+dist/*
+*.egg-*
+*.eggs*
+build/*

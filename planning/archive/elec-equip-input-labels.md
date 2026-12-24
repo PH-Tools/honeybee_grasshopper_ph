@@ -1,8 +1,8 @@
 ---
 DATE: 2026-10-24
-STATUS: Implemented on branch (option B, canvas-verified; docstrings pasted and scraped 2026-10-24)
+STATUS: Complete (2026-10-24). Option B, canvas-verified; released in v1.43.0 (PR #100)
 AUTHOR: Ed May (with Claude)
-ISSUE: none yet. Draft issue text at the end, for Ed's wording review before posting.
+ISSUE: none
 ---
 
 # Create PH Equipment: input labels and hover text
@@ -307,15 +307,3 @@ EM October 24, 2026
 
 The `18-Custom_Electric_MEL_per_Use` label is wrong (type 18 is a per-year custom MEL) but it
 lives in the `_type` value-list component too, so it is left for a separate export.
-
-## Draft issue (for review before posting)
-
-> **Create PH Equipment: input labels and hover text don't say what WUFI, METr or PHPP read**
->
-> The dynamic Create PH Equipment component labels its inputs with raw attribute names and
-> several hover texts are placeholders. Users can't tell which input WUFI-Passive / METr read,
-> in what unit, or that PHPP reads `energy_demand_per_use` instead of `energy_demand`.
->
-> Scope: relabel the inputs (label separate from the attribute key, so values still bind) and
-> rewrite hover text per equipment type with the WUFI/METr field name, unit, valid codes and
-> the PHPP difference. No behavior change. Plan: `planning/elec-equip-input-labels.md`.

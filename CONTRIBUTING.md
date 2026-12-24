@@ -40,14 +40,14 @@ imported into a worker.
 
 `scripts/` is ordinary Python 3 — keep the two mentally separate.
 
-### There are no tests in this repo
+### Tests
 
-The worker test-suite lives upstream in `honeybee_ph`, where the logic is. If your change
-needs a test — and most logic changes do — that is a sign the change itself probably belongs
-upstream. We would rather help you move it than merge an untested one here.
+`tests/` runs the real workers against the real upstream packages, with only the Rhino/.NET
+boundary stubbed, and checks that the code stays IronPython-2.7-safe. Run it with
+`python -m pytest tests/`. Pull requests run it in CI, together with `black` and `isort`.
 
-There is also currently **no CI on pull requests** in this repo, which means review is by
-hand and we may be slower than the other repos. Sorry about that.
+It cannot test Rhino geometry or the canvas, so those changes still need a check in Grasshopper.
+Model and export logic is tested upstream, in `honeybee_ph` and `PHX`.
 
 ### `.ghuser` files are regenerated, not edited
 
@@ -75,8 +75,8 @@ If you are not sure which case you are in, ask in the PR.
 1. Worker in `honeybee_ph_rhino/gh_compo_io/<name>.py` as `GHCompo_<Name>`, taking `_IGH`
    plus its inputs and exposing `.run()`.
 2. Re-export it from `gh_compo_io/__init__.py`.
-3. **A registry entry in `_component_info_.py` is mandatory** — without one,
-   `set_component_params()` raises `ComponentNameError` and the component will not load.
+3. **A registry entry in `_component_info_.py` is mandatory** — nothing raises
+   without one, but the component loads with no nickname or version message, on the `01 | Model` tab.
 4. A thin GHPython wrapper in `honeybee_grasshopper_ph/src/HBPH - <Name>.py`.
 5. Regenerate the `.ghuser` on the canvas (or flag it for a maintainer, as above).
 
@@ -88,7 +88,8 @@ If you are not sure which case you are in, ask in the PR.
 bump that a cross-repo change depends on. Pushing to `main` does not cut a release; a
 maintainer triggers it.
 
-`docs/` is a generated Hugo site. Do not hand-edit it.
+`docs/public/` holds only redirect pages to passivehousetools.com, so documentation changes do not
+belong there.
 
 ### Style
 

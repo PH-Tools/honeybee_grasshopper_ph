@@ -1,7 +1,7 @@
 # Plan: Decouple "Dwelling" from `Room.zone` (GH components)
 
-**Status:** Code changes implemented (2026-07-21). Remaining: manual component retirement
-(§8), install to `ladybug_tools/`, and the 2613 re-run.
+**Status:** Code changes implemented and released, component retired (§8), installed to
+`ladybug_tools/`. Remaining: the PHX smoke test and the REVIVE re-run of the affected model (§6).
 **Issue:** [#74](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/74)
 **Date:** 2026-07-21
 **Author:** Ed May + Claude
@@ -37,11 +37,11 @@ Zone** containing multiple `Space` objects.
 So tagging a house's six floor-Rooms as one *dwelling* now also merges them into one
 *thermal zone* — one air node, one HVAC system — which is a physics change nobody requested.
 
-Observed on 2613 Ayers (E+ 25.1 / hbjson 2.1.2): 1 `Zone` + 6 `Space` objects in the IDF,
+Observed on one production model (E+ 25.1 / hbjson 2.1.2): 1 `Zone` + 6 `Space` objects in the IDF,
 and **1** `ZoneHVAC:IdealLoadsAirSystem` where the model authored six — five silently
 dropped in translation. `HB Validate Model` flags it: *"The model has the following invalid
 zones served by different HVAC systems."* The same definition under E+ 23.2 / hbjson 1.58.6
-(2514 MESH) produced six Zones correctly. See the primary doc §2 for the full trail.
+(another project) produced six Zones correctly. See the primary doc §2 for the full trail.
 
 ### The two references
 
@@ -71,9 +71,9 @@ Only the first reads `zone`. Both are live; they are not redundant with each oth
 `Set Residential Program` ships in **two** user objects (both instantiating the same backend
 class) — see §8, where the older duplicate is retired.
 
-### 2.2 On 2613 specifically, `Set Dwelling`'s only surviving effect was the damage
+### 2.2 On the affected model, `Set Dwelling`'s only surviving effect was the damage
 
-Forensics on `2613_Ayers_Home_260720.hbjson`:
+Forensics on its HBJSON (2026-07-20 export):
 
 - All six Rooms share one `ProgramType` — `rv2024_Residence_Resilience`, applied by
   `HB-REVIVE - Set Resiliency Program`.
@@ -88,7 +88,7 @@ and `Room.zone` is the **only surviving artifact of that component**, which is p
 one that collapsed the thermal zoning.
 
 This does not narrow the fix (the `zone` read path is live in the REVIVE prep workflow and
-must still be corrected), but it explains why 2613's *loads* were fine while its *zoning* was
+must still be corrected), but it explains why the model's *loads* were fine while its *zoning* was
 not, and it is a clean illustration of why dwelling identity does not belong on `zone`.
 
 ### 2.3 REVIVE components are fully insulated
@@ -98,7 +98,7 @@ Both dwelling-aware REVIVE components take totals as explicit inputs —
 `HB-REVIVE - Create REVIVE Residential Program`, and `_total_num_dwelling_units` on
 `HB-REVIVE - Set Resiliency Program`. No grouping, no `zone`, no `PhDwellings` traversal.
 
-Consequence: on 2613 the REVIVE **loads were correct**; only the thermal zoning was wrong.
+Consequence: on this model the REVIVE **loads were correct**; only the thermal zoning was wrong.
 No REVIVE component needs to change.
 
 ---
@@ -161,7 +161,7 @@ group the same `people_per_area`, so a crawlspace entered with **0** people stil
 occupants. That was invisible while `Room.zone` merged everything into one E+ Zone — E+
 summed the loads into a single air node either way. Now that each Room is its own Zone
 (§3.1), the distribution drives per-zone results directly. It is the mechanism behind the
-2613 anomaly: `0.0222 ppl/m²` applied uniformly across 876 m², crawlspace included.
+affected model's anomaly: `0.0222 ppl/m²` applied uniformly across 876 m², crawlspace included.
 
 Worked example (6 Rooms, 25 m² each; 3 people entered on each of two Rooms):
 
@@ -271,7 +271,7 @@ Verification here is end-to-end:
 3. **SFH regression via `HBPH - Set Residential Program`** (not the `Add Process Equipment`
    path): a 6-Room house must still resolve to **one** dwelling — same iCFA, occupancy, and
    appliance loads as before the change.
-4. **Rerun 2613 Ayers REVIVE** and confirm:
+4. **Rerun the affected model's REVIVE analysis** and confirm:
    - `HB Validate Model` → clean
    - `eplusout.sql` `Zones` table → **6** rows, not 1
    - `in.idf` → **6** `ZoneHVAC:IdealLoadsAirSystem`, **0** `Space` objects
@@ -295,7 +295,7 @@ translated with `model.to.idf()`:
 | OLD (`Room.zone` written) | **1** | **6** | 1 | 1 |
 | NEW (`Room.zone` not written) | **6** | **0** | 6 | 1 |
 
-The OLD row reproduces the 2613 model exactly (1 Zone + 6 Spaces), confirming the diagnosis
+The OLD row reproduces the affected model exactly (1 Zone + 6 Spaces), confirming the diagnosis
 end-to-end. The NEW row is the repaired state, with dwelling identity intact.
 
 Caveat: the standalone test Model emits `0` `ZoneHVAC:IdealLoadsAirSystem` in both IDFs — a
@@ -317,11 +317,10 @@ the six distinct room-level systems, which the merged case collapsed to one.
 - [x] All four dwelling-grouping implementations consolidated onto one tested function
 - [x] Verified 2.7-safe (no f-strings / annotations), `py_compile` OK, `black` + `ruff` clean
 - [x] End-to-end proof via the real honeybee-energy IDF writer (§5.5)
-- [ ] `HBPH - Create Program - Single Family Home` retired (manual GH step, Ed — §8)
-- [ ] Updated packages **installed** to `ladybug_tools/.../site-packages/`, Rhino restarted
+- [x] `HBPH - Create Program - Single Family Home` retired (§8, commit `ddf86c7`)
+- [x] Updated packages **installed** to `ladybug_tools/.../site-packages/`, Rhino restarted
 - [ ] PHX smoke test: `NumberUnits` unchanged, SFH + MF
-- [ ] 2613 REVIVE rerun clean per §5.4
-- [ ] `HBPH - Create Program - Single Family Home` retired per §8 (manual GH step, Ed)
+- [ ] Affected model: REVIVE rerun clean per §5.4
 - [ ] `context/` updated to state that `Room.zone` is not a Honeybee-PH tagging surface
 - [ ] Row updated in `planning/STATUS.md`
 - [ ] On completion: fold into `context/`, move to `planning/archive/dwelling-zone-decoupling/`

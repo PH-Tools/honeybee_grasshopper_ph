@@ -1,6 +1,6 @@
 # context/ — canonical repo documentation
 
-Stable, ground-truth documentation for honeybee_grasshopper_ph: what it is, how a component is built, and the rules for changing it. Distinct from `planning/` (in-flight work) and `docs/` (the generated Hugo site — do not touch).
+Stable, ground-truth documentation for honeybee_grasshopper_ph: what it is, how a component is built, and the rules for changing it. Distinct from `planning/` (in-flight work) and `docs/` (redirect pages to passivehousetools.com).
 
 `CLAUDE.md` at the repo root is the dispatcher; this folder holds the docs it routes to.
 
