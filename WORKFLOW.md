@@ -65,23 +65,26 @@ The `RELEASE_VERSION` string in `_component_info_.py` is updated automatically.
 
 ## Daily Development Workflow
 
+**Published** below means on PyPI or tagged. Users of `hbph_installer.ghx` get the change only with the next
+[release of this repo](#releasing-a-user-facing-update).
+
 ### Making a quick bug fix to a PyPI library
 
 1. Fix the bug in (e.g.) `PHX`
 2. Push directly to `main`
-3. CI runs tests, bumps patch, deploys to PyPI → **done**
+3. CI runs tests, bumps patch, deploys to PyPI → **published**
 
 ### Making a change to PH_GH_Component_IO
 
 1. Edit code, push to `main`
-2. CI runs tests, bumps patch, creates a git tag → **done** (no PyPI publish — distributed via GitHub download)
+2. CI runs tests, bumps patch, creates a git tag → **published** (no PyPI publish — distributed via GitHub download)
 
 ### Adding a new feature (with PR)
 
 1. Create a feature branch: `git checkout -b feat/my-feature`
 2. Make your changes, push, open a PR
 3. Add the `bump:minor` label to the PR
-4. Merge → CI bumps minor version, deploys to PyPI → **done**
+4. Merge → CI bumps minor version, deploys to PyPI → **published**
 
 ### Working on Grasshopper components
 
@@ -103,7 +106,8 @@ When you're ready to publish a new version that users can install:
 Check that any library changes (PHX, honeybee_ph, etc.) have been pushed
 and their CI has completed successfully. The orchestrator stops if PyPI does not show the latest
 tagged version of a library. If the library's CI has just completed, wait a few minutes and run it again.
-If its upload to PyPI failed, publish the library first.
+If its upload to PyPI failed, publish the library first. For `PH_units` and `honeybee_ref` that takes a new
+push: running the same CI again skips the upload.
 
 `PH_GH_Component_IO` tags itself the same way. Check that the CI run of its last change has completed.
 
