@@ -69,30 +69,34 @@ class GHCompo_WriteToPHPP(object):
                 self.clear_stale,
             )
         except getattr(run, "PHPPExportError", ()) as e:  # -- An older PHX does not have it
-            self.show_warnings(e.stdout)
+            self.show_messages(e.stdout)
             self.IGH.error(str(e))
             return None
 
-        self.show_warnings(stdout)
+        self.show_messages(stdout)
         return None
 
-    def show_warnings(self, _stdout):
+    def show_messages(self, _stdout):
         # type: (str) -> None
-        """Show each different warning of the export once, with a count if there are several."""
-        read_phpp_warnings = getattr(run, "read_phpp_warnings", None)
-        if read_phpp_warnings is None:
-            # -- An older PHX does not mark its warnings.
+        """Show each different remark and warning of the export once, with a count if it repeats."""
+        read_phpp_messages = getattr(run, "read_phpp_messages", None)
+        if read_phpp_messages is None:
+            # -- An older PHX does not mark its messages.
             if any(self.VERSION_WARNING in line for line in _stdout.split("\n")):
                 self.IGH.warning(self.VERSION_ADVICE)
             return None
 
-        warnings = read_phpp_warnings(_stdout)
-        for i, text in enumerate(warnings):
-            if text in warnings[:i]:
+        # -- An 'error' message is also the text of the PHPPExportError.
+        messages = [message for message in read_phpp_messages(_stdout) if message[0] != "error"]
+        for i, message in enumerate(messages):
+            if message in messages[:i]:
                 continue
-            count = warnings.count(text)
-            message = text if count == 1 else "{} (x{})".format(text, count)
+            level, text = message
+            count = messages.count(message)
+            if count > 1:
+                text = "{} (x{})".format(text, count)
             if self.VERSION_WARNING in text:
-                message = "{}\n{}".format(message, self.VERSION_ADVICE)
-            self.IGH.warning(message)
+                text = "{}\n{}".format(text, self.VERSION_ADVICE)
+            show = self.IGH.remark if level == "remark" else self.IGH.warning
+            show(text)
         return None

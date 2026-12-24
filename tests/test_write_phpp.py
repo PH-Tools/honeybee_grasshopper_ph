@@ -11,35 +11,40 @@ import pytest
 
 from honeybee_ph_rhino.gh_compo_io.write_PHPP import GHCompo_WriteToPHPP
 
-VERSION_WARNING = "PHPPVersionWarning: the HBJSON PHI Certification version (V=9) does not match (V=10)."
+VERSION_WARNING = "warning|PHPPVersionWarning: the HBJSON PHI Certification version (V=9) does not match (V=10)."
 
 
 class PHPPExportError(Exception):
     """As in 'PHX.run'."""
 
-    stdout = "Too long.\n"
+    stdout = "warning|Too long.\nerror|61 Assemblies, room for 60.\n"
+
+
+def _read_messages(stdout: str) -> list[tuple[str, str]]:
+    """A short form of the marked lines that 'PHX.run.read_phpp_messages' reads."""
+    return [tuple(line.split("|")) for line in stdout.splitlines()]
 
 
 def _balloons(fake_igh, monkeypatch, write, *, is_new_phx=True) -> list[tuple[str, str]]:
     shown: list[tuple[str, str]] = []
-    for level in ("warning", "error"):
+    for level in ("remark", "warning", "error"):
         monkeypatch.setattr(fake_igh, level, lambda text, level=level: shown.append((level, text)), raising=False)
     monkeypatch.setattr(PHX.run, "write_hbjson_to_phpp", write)
-    monkeypatch.setattr(PHX.run, "read_phpp_warnings", lambda stdout: stdout.splitlines(), raising=False)
+    monkeypatch.setattr(PHX.run, "read_phpp_messages", _read_messages, raising=False)
     monkeypatch.setattr(PHX.run, "PHPPExportError", PHPPExportError, raising=False)
     if not is_new_phx:
-        monkeypatch.delattr(PHX.run, "read_phpp_warnings")
+        monkeypatch.delattr(PHX.run, "read_phpp_messages")
         monkeypatch.delattr(PHX.run, "PHPPExportError")
     GHCompo_WriteToPHPP(fake_igh, "model.hbjson", None, True).run()
     return shown
 
 
-def test_each_different_warning_shows_once(fake_igh, monkeypatch) -> None:
-    stdout = "Too long.\nNo people.\nToo long.\n"
+def test_each_different_message_shows_once_at_its_own_level(fake_igh, monkeypatch) -> None:
+    stdout = "remark|A copy is here.\nwarning|Too long.\nwarning|No people.\nwarning|Too long.\n"
 
     shown = _balloons(fake_igh, monkeypatch, lambda *_: (stdout, ""))
 
-    assert shown == [("warning", "Too long. (x2)"), ("warning", "No people.")]
+    assert shown == [("remark", "A copy is here."), ("warning", "Too long. (x2)"), ("warning", "No people.")]
 
 
 @pytest.mark.parametrize("is_new_phx", [True, False], ids=["new-PHX", "older-PHX"])
