@@ -128,7 +128,8 @@ If you also updated `honeybee_grasshopper_ph_plus`:
 ### That's it!
 
 Users who download the new `hbph_installer.ghx` and run it get this release. An installer they saved
-earlier installs the components of its own release, not the new ones. Changes merged to
+earlier installs the components of its own release, not the new ones (the installers of v2.1.0 and
+earlier still download `main`). Changes merged to
 `honeybee_grasshopper_ph` reach users only with a release. `honeybee_grasshopper_ph_plus` and
 `PH_GH_Component_IO` still come from their `main` branch
 ([#151](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/151)).

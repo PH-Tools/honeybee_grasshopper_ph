@@ -28,7 +28,7 @@ def _installer_script() -> str:
 
 def _installer_functions(**namespace) -> dict:
     """Return the download functions of the installer. The whole script needs IronPython 2.7 and Rhino."""
-    script = _installer_script().replace('print "- " * 50', "")
+    script = _installer_script()
     for name in (
         "copy_repo_contents_to_site_packages",
         "get_files_from_github_repo",
@@ -92,6 +92,7 @@ def test_the_components_are_downloaded_from_the_tag(tmp_path, monkeypatch):
 
     monkeypatch.setattr(futil, "download_file_by_name", _download)
     installer = _installer_functions(
+        HBPH_GH_TAG="v9.8.7",
         os=os,
         zipfile=zipfile,
         futil=futil,
@@ -100,7 +101,7 @@ def test_the_components_are_downloaded_from_the_tag(tmp_path, monkeypatch):
         UserObjectFolders=[str(user_objects)],
     )
 
-    installer["install_honeybee_ph"]([], "v9.8.7", "", str(site_packages))
+    installer["install_honeybee_ph"]([], "", str(site_packages))
 
     assert urls == [
         "https://github.com/PH-Tools/honeybee_grasshopper_ph/archive/refs/tags/v9.8.7.zip",

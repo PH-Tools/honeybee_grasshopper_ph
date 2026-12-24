@@ -1080,20 +1080,17 @@ def copy_grasshopper_components_to_UserObjects(_repo_name, _download_directory, 
 
 def install_honeybee_ph(
     _requirements,
-    _hbph_gh_tag,
     _lbt_python_exe_path,
     _lbt_python_package_path,
     _env=None
 ):
-    # type: (list[str], str, str, str, Optional[Dict]) -&gt; None
+    # type: (list[str], str, str, Optional[Dict]) -&gt; None
     """Install Honeybee-PH and PHX Packages from PIP, then download Grasshopper components from Github.
     
     Arguments:
     ----------
         * _requirements (list[str]): A list of pacakges to pip-install from PyPi
     
-        * _hbph_gh_tag (str): The release tag of 'honeybee_grasshopper_ph' to install. ie: 'v2.1.0'
-        
         * _lbt_python_exe_path (str): The path to the Ladybug Tools python.exe
         
         * _lbt_python_package_path (str): The path to the Ladybug Tools python site-packages directory.
@@ -1126,7 +1123,7 @@ def install_honeybee_ph(
     get_files_from_github_repo(
         _github_repo_name='honeybee_grasshopper_ph',
         _target_directory=_lbt_python_package_path,
-        _ref='refs/tags/{}'.format(_hbph_gh_tag)
+        _ref='refs/tags/{}'.format(HBPH_GH_TAG)
     )
     copy_grasshopper_components_to_UserObjects(
         _repo_name='honeybee_grasshopper_ph',
@@ -1158,7 +1155,7 @@ def install_honeybee_ph(
 
     # -------------------------------------------------------------------------
     # Give a success message
-    print "- " * 50
+    print("- " * 50)
     msg = 'Honeybee-PH has been successfully installed!\n'\
         'Please RESTART RHINO to being using the new components + libraries.'
     print(msg)
@@ -1179,7 +1176,6 @@ check_system_setup()
 if _install:
     install_honeybee_ph(
         _requirements,
-        _hbph_gh_tag=HBPH_GH_TAG,
         _lbt_python_exe_path=hb_folders.python_exe_path,
         _lbt_python_package_path=hb_folders.python_package_path,
         _env=CUSTOM_ENV
