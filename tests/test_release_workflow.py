@@ -12,28 +12,31 @@ ROOT = Path(__file__).resolve().parent.parent
 PUSH_SCRIPT = ROOT / ".github" / "scripts" / "push_release.sh"
 
 
-def _steps() -> dict:
-    """Return the text of each named step, without comments. PyYAML is not a requirement of this repo."""
+def _steps() -> list:
+    """Return the text before the first step, then each step, without comments. PyYAML is not a requirement here."""
     lines = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8").splitlines()
     text = "\n".join(line for line in lines if not line.lstrip().startswith("#"))
-    return dict(re.findall(r"^      - name: (.+)\n((?:(?!      - ).*\n?)*)", text, re.MULTILINE))
+    return re.split(r"^      - ", text, flags=re.MULTILINE)
 
 
 def test_only_the_push_script_has_the_deploy_key():
     """The key can push to 'main' past the required checks. Tests and packages must not be able to read it (#156)."""
-    with_key = {name: step for name, step in _steps().items() if "RELEASE_DEPLOY_KEY" in step}
-    assert list(with_key) == ["Push the release"], "Only the step 'Push the release' may have the deploy key."
-    assert with_key["Push the release"].split("run: ")[1].strip() == "bash .github/scripts/push_release.sh"
+    with_key = [step for step in _steps() if "RELEASE_DEPLOY_KEY" in step]
+    assert [step.splitlines()[0] for step in with_key] == [
+        "name: Push the release"
+    ], "Only the step 'Push the release' may have the deploy key."
+    assert with_key[0].split("run: ")[1].strip() == "bash .github/scripts/push_release.sh"
 
 
 def test_the_installer_is_tested_in_the_commit_that_is_tagged():
     """A rebase after the tests published changes that they never saw (#154)."""
     steps = _steps()
-    commands = [line.split()[:2] for line in steps["Commit and tag"].split("run: |\n")[1].splitlines() if line.strip()]
+    names = [step.splitlines()[0] for step in steps]
+    commit = names.index("name: Commit and tag")
+    assert names[commit + 1] == "name: Push the release", "Nothing may change the tested commit before the push."
+    commands = [line.split()[:2] for line in steps[commit].split("run: |\n")[1].splitlines() if line.strip()]
     assert commands == [["git", "add"], ["git", "commit"], ["PYTHONDONTWRITEBYTECODE=1", "python"], ["git", "tag"]]
-    assert "pytest -p no:cacheprovider tests/test_installer.py" in steps["Commit and tag"]
-    names = list(steps)
-    assert names.index("Push the release") == names.index("Commit and tag") + 1
+    assert "pytest -p no:cacheprovider tests/test_installer.py" in steps[commit]
 
 
 def _git(folder: Path, *args: str) -> str:
