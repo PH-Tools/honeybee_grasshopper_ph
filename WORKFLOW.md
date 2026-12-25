@@ -209,6 +209,7 @@ scripts/update_requirements.py           # Helper: updates requirements.txt
 scripts/update_installer_ghx.py          # Helper: updates .ghx version pins and release tags
 .github/scripts/find_sibling_releases.py # Helper: finds the Honeybee-PH+ and PH_GH_Component_IO tags
 .github/scripts/find_library_versions.py # Helper: finds the library versions on PyPI
+.github/scripts/push_release.sh         # Helper: pushes the release commit and tag with the deploy key
 .github/workflows/ci.yml                # Lint and test pushes and PRs
 .github/workflows/release.yml           # Release orchestrator (manual trigger)
 ```

@@ -82,7 +82,7 @@ def test_the_release_notes_list_what_the_installer_installs():
     """They listed honeybee-ref, which the installer has never installed (#157)."""
     workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
     table = workflow.split("| Package | Version |")[1]
-    listed = re.findall(r"^ *\| ([^|-][^|]*) \| \$", table, re.MULTILINE)
+    listed = re.findall(r"^ *\| ([^|]+) \|.*\|$", table, re.MULTILINE)
     pinned = [re.split(r"\[|==", line)[0] for line in _requirements(INSTALLER) if "==" in line]
     assert listed == pinned + ["Honeybee-PH+ components", "PH_GH_Component_IO"]
 

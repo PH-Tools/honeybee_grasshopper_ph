@@ -151,38 +151,13 @@ jobs:
       # ---------------------------------------------------------------
       # Push the commit and the tag
       # ---------------------------------------------------------------
-      # This is the only step with the deploy key, so it runs git and nothing
-      # else (tests/test_release_workflow.py). If main moved while this job ran,
-      # GitHub refuses the push and the release stops: a rebase here would
-      # publish changes that the steps above did not test. The push is atomic,
-      # so a refused one leaves no tag behind.
+      # The only step with the deploy key. The release stops here if main moved
+      # while this job ran: see the script.
       - name: Push the release
         env:
           TAG: v${{ steps.bump.outputs.new_version }}
           RELEASE_DEPLOY_KEY: ${{ secrets.RELEASE_DEPLOY_KEY }}
-        run: |
-          # -- The 'main: CI must pass' ruleset lets the deploy key bypass the required checks. GitHub Actions'
-          # -- own token cannot bypass a repository ruleset.
-          if [ -z "$RELEASE_DEPLOY_KEY" ]; then
-            echo "::error::Secret RELEASE_DEPLOY_KEY is empty. Add a write deploy key to the repository and store its private key in that secret."
-            exit 1
-          fi
-          key="$RUNNER_TEMP/release_deploy_key"
-          trap 'rm -f "$key"' EXIT
-          (umask 077 && printf '%s\n' "$RELEASE_DEPLOY_KEY" > "$key")
-          export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
-          # -- No hooks: a package installed above could have added one, and it would run with the key.
-          if git -c core.hooksPath=/dev/null push --atomic "git@${GITHUB_SERVER_URL#https://}:${GITHUB_REPOSITORY}.git" HEAD:main "refs/tags/$TAG"; then
-            exit 0
-          fi
-          tested=$(git rev-parse HEAD~1)
-          tip=$(git ls-remote origin refs/heads/main | cut -f1)
-          if [ "$tip" != "$tested" ]; then
-            echo "::error::main moved from $tested to $tip while this job ran, so $TAG was not tested with those changes. Nothing was pushed or published. Start a new run with 'Run workflow'. 'Re-run jobs' would test the old commit again."
-          else
-            echo "::error::GitHub refused the push of $TAG, and main has not moved. Nothing was pushed or published. Read git's message above, then check the deploy key 'Release bump (CI)' and its bypass in the ruleset 'main: CI must pass'."
-          fi
-          exit 1
+        run: bash .github/scripts/push_release.sh
 
       # ---------------------------------------------------------------
       # Create a GitHub Release (users see this)
