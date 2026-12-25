@@ -64,7 +64,6 @@ def test_the_installer_names_the_release_of_the_components():
 
 
 def test_the_installer_downloads_no_branch():
-    """The release workflow runs this too: a merge during the release can change the installer."""
     script = _installer_script()
     assert "refs/heads" not in script
     assert all(re.fullmatch(r"v\d+\.\d+\.\d+", tag) for _, tag in TAG_LINE.findall(script))

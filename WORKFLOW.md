@@ -136,7 +136,9 @@ The orchestrator will automatically:
 - Update `requirements.txt` with those versions. It stops if a package has no line there
 - Bump `RELEASE_VERSION` in `_component_info_.py`
 - Update the `hbph_installer.ghx` with exact pins (`==`) of the library versions it tested, the tag of this release and the two tags above
-- Commit everything, create a git tag, and publish a GitHub Release
+- Commit everything, create a git tag, and publish a GitHub Release. It stops if something was merged or
+  pushed to `main` while it ran, because that was not tested. Click **"Run workflow"** again (not "Re-run jobs",
+  which uses the old commit)
 
 ### That's it!
 

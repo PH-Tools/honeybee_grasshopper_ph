@@ -130,11 +130,8 @@ jobs:
             --ph-gh-io-tag=${{ steps.siblings.outputs.ph_gh_io_tag }}
 
       # ---------------------------------------------------------------
-      # Commit all changes, tag, and push
+      # Commit all changes, test the installer, and tag
       # ---------------------------------------------------------------
-      # main can move while this job runs (a PR merged after checkout), so
-      # rebase onto the current tip before tagging, and push branch + tag
-      # atomically so a rejected push never leaves an orphan tag.
       # The worker tests ran before the bump, and this commit skips CI, so the
       # installer is tested here, as it will be published: it must name this tag.
       - name: Commit and tag
@@ -145,6 +142,23 @@ jobs:
             honeybee-ph==${{ steps.versions.outputs.honeybee_ph }}
             PHX[all]==${{ steps.versions.outputs.PHX }}
             PH-units==${{ steps.versions.outputs.PH_units }}
+        run: |
+          git add -A
+          git commit -m "release: Honeybee-PH $TAG [skip ci]"
+          PYTHONDONTWRITEBYTECODE=1 python -m pytest -p no:cacheprovider tests/test_installer.py
+          git tag "$TAG"
+
+      # ---------------------------------------------------------------
+      # Push the commit and the tag
+      # ---------------------------------------------------------------
+      # This is the only step with the deploy key, so it runs git and nothing
+      # else (tests/test_release_workflow.py). If main moved while this job ran,
+      # GitHub refuses the push and the release stops: a rebase here would
+      # publish changes that the steps above did not test. The push is atomic,
+      # so a refused one leaves no tag behind.
+      - name: Push the release
+        env:
+          TAG: v${{ steps.bump.outputs.new_version }}
           RELEASE_DEPLOY_KEY: ${{ secrets.RELEASE_DEPLOY_KEY }}
         run: |
           # -- The 'main: CI must pass' ruleset lets the deploy key bypass the required checks. GitHub Actions'
@@ -157,18 +171,17 @@ jobs:
           trap 'rm -f "$key"' EXIT
           (umask 077 && printf '%s\n' "$RELEASE_DEPLOY_KEY" > "$key")
           export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
-          git add -A
-          git commit -m "release: Honeybee-PH $TAG [skip ci]"
-          for attempt in 1 2 3; do
-            git pull --rebase origin main
-            PYTHONDONTWRITEBYTECODE=1 python -m pytest -p no:cacheprovider tests/test_installer.py
-            git tag -f "$TAG"
-            if git push --atomic "git@${GITHUB_SERVER_URL#https://}:${GITHUB_REPOSITORY}.git" HEAD:main "refs/tags/$TAG"; then
-              exit 0
-            fi
-            echo "Push rejected (attempt $attempt); main moved, retrying"
-            sleep 5
-          done
+          # -- No hooks: a package installed above could have added one, and it would run with the key.
+          if git -c core.hooksPath=/dev/null push --atomic "git@${GITHUB_SERVER_URL#https://}:${GITHUB_REPOSITORY}.git" HEAD:main "refs/tags/$TAG"; then
+            exit 0
+          fi
+          tested=$(git rev-parse HEAD~1)
+          tip=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ "$tip" != "$tested" ]; then
+            echo "::error::main moved from $tested to $tip while this job ran, so $TAG was not tested with those changes. Nothing was pushed or published. Start a new run with 'Run workflow'. 'Re-run jobs' would test the old commit again."
+          else
+            echo "::error::GitHub refused the push of $TAG, and main has not moved. Nothing was pushed or published. Read git's message above, then check the deploy key 'Release bump (CI)' and its bypass in the ruleset 'main: CI must pass'."
+          fi
           exit 1
 
       # ---------------------------------------------------------------
