@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Print the latest PyPI version of each PH-Tools library, as workflow outputs.
+"""Print the latest PyPI version of each library that the installer pins, as workflow outputs.
 
     python3 find_library_versions.py >> "$GITHUB_OUTPUT"
 
@@ -19,7 +19,6 @@ LIBRARIES = {
     "honeybee_ph": "honeybee-ph",
     "PHX": "PHX",
     "PH_units": "PH-units",
-    "honeybee_ref": "honeybee-ref",
 }
 
 

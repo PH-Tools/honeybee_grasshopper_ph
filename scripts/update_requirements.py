@@ -11,7 +11,8 @@ Usage:
         --phx=1.57.0 \
         --ph-units=1.5.29
 
-Only the flags you pass will be updated; others are left unchanged.
+Only the flags you pass will be updated; others are left unchanged. A package that has no line to update
+stops the script, and nothing is written.
 """
 
 import argparse
@@ -26,7 +27,6 @@ KNOWN_PACKAGES = {
     "honeybee_ph": "honeybee-ph",
     "phx": "PHX",
     "ph_units": "PH-units",
-    "honeybee_ref": "honeybee-ref",
     "honeybee_core": "honeybee-core",
     "honeybee_energy": "honeybee-energy",
     "ladybug_rhino": "ladybug-rhino",
@@ -38,7 +38,6 @@ def main():
     parser.add_argument("--honeybee-ph", dest="honeybee_ph")
     parser.add_argument("--phx", dest="phx")
     parser.add_argument("--ph-units", dest="ph_units")
-    parser.add_argument("--honeybee-ref", dest="honeybee_ref")
     parser.add_argument("--honeybee-core", dest="honeybee_core")
     parser.add_argument("--honeybee-energy", dest="honeybee_energy")
     parser.add_argument("--ladybug-rhino", dest="ladybug_rhino")
@@ -65,6 +64,7 @@ def main():
 
     lines = req_path.read_text().splitlines()
     new_lines = []
+    found = set()
 
     for line in lines:
         stripped = line.strip()
@@ -89,11 +89,18 @@ def main():
                 )
                 new_lines.append(new_line)
                 print("  {} -> {}".format(stripped, new_line))
+                found.add(flag_name)
                 updated = True
                 break
 
         if not updated:
             new_lines.append(line)
+
+    missing = [KNOWN_PACKAGES[flag_name] for flag_name in updates if flag_name not in found]
+    if missing:
+        print("ERROR: No line such as 'name>=1.2.3' in {} for: {}.".format(req_path.name, ", ".join(missing)))
+        print("Nothing was written. Add the line, or stop passing that version to this script.")
+        sys.exit(1)
 
     req_path.write_text("\n".join(new_lines) + "\n")
     print("requirements.txt updated successfully.")

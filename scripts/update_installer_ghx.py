@@ -33,7 +33,6 @@ KNOWN_PACKAGES = {
     "honeybee_ph": "honeybee-ph",
     "phx": "PHX",
     "ph_units": "PH-units",
-    "honeybee_ref": "honeybee-ref",
     "ladybug_rhino": "ladybug-rhino",
     "plotly": "plotly",
 }
@@ -124,7 +123,6 @@ def main():
     parser.add_argument("--honeybee-ph", dest="honeybee_ph", help="honeybee-ph version")
     parser.add_argument("--phx", dest="phx", help="PHX version")
     parser.add_argument("--ph-units", dest="ph_units", help="PH-units version")
-    parser.add_argument("--honeybee-ref", dest="honeybee_ref", help="honeybee-ref version")
     parser.add_argument("--ladybug-rhino", dest="ladybug_rhino", help="ladybug-rhino version")
     parser.add_argument("--plotly", dest="plotly", help="plotly version")
     parser.add_argument(

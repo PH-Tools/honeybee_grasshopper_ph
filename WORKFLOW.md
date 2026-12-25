@@ -30,8 +30,8 @@ honeybee_ref  (standalone, depends only on honeybee-energy)
 
 PH_GH_Component_IO  (standalone GH utility library)
 
-honeybee_grasshopper_ph      (depends on all of the above at runtime)
-honeybee_grasshopper_ph_plus (depends on all of the above at runtime)
+honeybee_grasshopper_ph      (depends on all of the above at runtime, except honeybee_ref)
+honeybee_grasshopper_ph_plus (depends on all of the above at runtime, except honeybee_ref)
 ```
 
 ---
@@ -106,7 +106,7 @@ When you're ready to publish a new version that users can install:
 Check that any library changes (PHX, honeybee_ph, etc.) have been pushed
 and their CI has completed successfully. The orchestrator stops if PyPI does not show the latest
 tagged version of a library. If the library's CI has just completed, wait a few minutes and run it again.
-If its upload to PyPI failed, publish the library first. For `PH_units` and `honeybee_ref` that takes a new
+If its upload to PyPI failed, publish the library first. For `PH_units` that takes a new
 push: running the same CI again skips the upload.
 
 `PH_GH_Component_IO` tags itself the same way. Check that the CI run of its last change has completed.
@@ -132,8 +132,8 @@ The orchestrator will automatically:
 - Find the latest release tags of `honeybee_grasshopper_ph_plus` and `PH_GH_Component_IO`. It stops if
   Honeybee-PH+ has components on `main` that are not in a release. Release Honeybee-PH+ (Step 2) and run it
   again, or tick **"Release even if Honeybee-PH+ has components on main..."** to install its last release
-- Fetch the latest versions of all PH-Tools packages from PyPI
-- Update `requirements.txt` with those versions
+- Fetch the latest versions of `honeybee-ph`, `PHX` and `PH-units` from PyPI
+- Update `requirements.txt` with those versions. It stops if a package has no line there
 - Bump `RELEASE_VERSION` in `_component_info_.py`
 - Update the `hbph_installer.ghx` with exact pins (`==`) of the library versions it tested, the tag of this release and the two tags above
 - Commit everything, create a git tag, and publish a GitHub Release

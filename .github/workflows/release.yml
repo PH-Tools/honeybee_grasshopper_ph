@@ -2,7 +2,7 @@ name: Release Honeybee-PH
 
 # Manually triggered from the GitHub Actions UI.
 # This is the "one button" release orchestrator that:
-#   1. Fetches the latest published PyPI versions of all PH-Tools libraries
+#   1. Fetches the latest published PyPI versions of the PH-Tools libraries that the installer installs
 #   2. Updates requirements.txt with those versions
 #   3. Bumps the RELEASE_VERSION in _component_info_.py
 #   4. Updates the hbph_installer.ghx with the latest version pins and the release tags (this repo,
@@ -63,7 +63,7 @@ jobs:
         run: python3 .github/scripts/find_sibling_releases.py >> "$GITHUB_OUTPUT"
 
       # ---------------------------------------------------------------
-      # Fetch the latest version of each PH-Tools package from PyPI. Stops if
+      # Fetch the latest version of each library the installer pins. Stops if
       # PyPI does not show the latest tagged version yet: the installer pins
       # these versions exactly.
       # ---------------------------------------------------------------
@@ -82,7 +82,6 @@ jobs:
             "honeybee-ph==${{ steps.versions.outputs.honeybee_ph }}" \
             "PHX[all]==${{ steps.versions.outputs.PHX }}" \
             "PH-units==${{ steps.versions.outputs.PH_units }}" \
-            "honeybee-ref==${{ steps.versions.outputs.honeybee_ref }}" \
             honeybee-radiance \
             "git+https://github.com/PH-Tools/PH_GH_Component_IO.git@refs/tags/${{ steps.siblings.outputs.ph_gh_io_tag }}" \
             pytest
@@ -96,8 +95,7 @@ jobs:
           python3 scripts/update_requirements.py \
             --honeybee-ph=${{ steps.versions.outputs.honeybee_ph }} \
             --phx=${{ steps.versions.outputs.PHX }} \
-            --ph-units=${{ steps.versions.outputs.PH_units }} \
-            --honeybee-ref=${{ steps.versions.outputs.honeybee_ref }}
+            --ph-units=${{ steps.versions.outputs.PH_units }}
 
       # ---------------------------------------------------------------
       # Bump the component version in _component_info_.py
@@ -196,6 +194,5 @@ jobs:
             | honeybee-ph | ${{ steps.versions.outputs.honeybee_ph }} |
             | PHX | ${{ steps.versions.outputs.PHX }} |
             | PH-units | ${{ steps.versions.outputs.PH_units }} |
-            | honeybee-ref | ${{ steps.versions.outputs.honeybee_ref }} |
             | Honeybee-PH+ components | ${{ steps.siblings.outputs.hbph_plus_tag }} |
             | PH_GH_Component_IO | ${{ steps.siblings.outputs.ph_gh_io_tag }} |

@@ -79,6 +79,15 @@ def test_the_installer_pins_the_libraries_exactly():
     assert tested is None or pinned == tested.split(), "The installer does not pin the tested versions: " + tested
 
 
+def test_the_release_notes_list_what_the_installer_installs():
+    """They listed honeybee-ref, which the installer has never installed (#157)."""
+    workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+    table = workflow.split("| Package | Version |")[1]
+    listed = re.findall(r"^ *\| ([^|-][^|]*) \| \$", table, re.MULTILINE)
+    pinned = [re.split(r"\[|==", line)[0] for line in _requirements(INSTALLER) if "==" in line]
+    assert listed == pinned + ["Honeybee-PH+ components", "PH_GH_Component_IO"]
+
+
 def test_no_component_installs_honeybee_ph():
     """Only the installer of a release does. The 'HBPH Installer' component took everything from 'main' (#159)."""
     folder = ROOT / "honeybee_grasshopper_ph"
