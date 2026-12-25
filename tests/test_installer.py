@@ -79,6 +79,18 @@ def test_the_installer_pins_the_libraries_exactly():
     assert tested is None or pinned == tested.split(), "The installer does not pin the tested versions: " + tested
 
 
+def test_no_component_installs_honeybee_ph():
+    """Only the installer of a release does. The 'HBPH Installer' component took everything from 'main' (#159)."""
+    folder = ROOT / "honeybee_grasshopper_ph"
+    installs = re.compile(r"""['"]pip['"]|github\.com/\S+/archive/""")
+    found = [path.name for path in folder.glob("user_objects/*") if "installer" in path.name.lower()]
+    found += [path.name for path in folder.glob("src/*.py") if installs.search(path.read_text(encoding="utf-8"))]
+    assert not found, (
+        "{} must not be released. Delete it from user_objects and src, and from the Grasshopper UserObjects folder of "
+        "your Rhino: the scrape copies it from there.".format(found)
+    )
+
+
 def test_the_release_script_pins_the_libraries_exactly(tmp_path):
     """Ladybug Tools installs its own ladybug-rhino, so the installer must not replace it with an older one."""
     installer = tmp_path / "installer.ghx"
