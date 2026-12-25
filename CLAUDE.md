@@ -1,6 +1,6 @@
 # honeybee_grasshopper_ph
 
-The **Grasshopper UI layer** for Honeybee-PH — the Passive House modeling components users drop onto the Rhino/Grasshopper canvas. This repo contains *only* the components; the data model and logic live upstream (`honeybee_ph`, `PHX`, `PH_units`, `honeybee_ref`), pinned in `requirements.txt`.
+The **Grasshopper UI layer** for Honeybee-PH — the Passive House modeling components users drop onto the Rhino/Grasshopper canvas. This repo contains *only* the components; the data model and logic live upstream (`honeybee_ph`, `PHX`, `PH_units`), pinned in `requirements.txt`.
 
 > **Runtime constraint (critical):** everything in `honeybee_ph_rhino/` must run under **IronPython 2.7** (Rhino's GHPython interpreter). `scripts/` is normal Python 3 — that distinction matters. Apply the **ironpython-27-compatibility** skill; repo specifics in `context/CODING_STANDARDS.md`.
 
@@ -30,4 +30,4 @@ Full context index: `context/README.md`.
 
 ## Related repos (all under `~/Dropbox/bldgtyp-00/00_PH_Tools/`)
 
-`honeybee_ph` (data model) · `PHX` (PHPP/WUFI serialization) · `PH_units` (unit conversion) · `honeybee_ref` (document tracking). Logic changes often belong upstream, not here.
+`honeybee_ph` (data model) · `PHX` (PHPP/WUFI serialization) · `PH_units` (unit conversion) · `honeybee_ref` (document tracking; not used or installed by this repo). Logic changes often belong upstream, not here.

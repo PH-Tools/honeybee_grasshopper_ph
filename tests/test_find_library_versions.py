@@ -16,7 +16,7 @@ def find(monkeypatch):
 
 def test_the_versions_are_the_workflow_outputs(find, capsys):
     find.main()
-    assert capsys.readouterr().out == "honeybee_ph=1.10.0\nPHX=1.10.0\nPH_units=1.10.0\nhoneybee_ref=1.10.0\n"
+    assert capsys.readouterr().out == "honeybee_ph=1.10.0\nPHX=1.10.0\nPH_units=1.10.0\n"
 
 
 def test_a_version_that_pypi_does_not_show_yet_stops_the_release(find, monkeypatch, capsys):

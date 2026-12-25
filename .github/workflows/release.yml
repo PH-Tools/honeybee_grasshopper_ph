@@ -2,7 +2,7 @@ name: Release Honeybee-PH
 
 # Manually triggered from the GitHub Actions UI.
 # This is the "one button" release orchestrator that:
-#   1. Fetches the latest published PyPI versions of all PH-Tools libraries
+#   1. Fetches the latest published PyPI versions of the PH-Tools libraries that the installer installs
 #   2. Updates requirements.txt with those versions
 #   3. Bumps the RELEASE_VERSION in _component_info_.py
 #   4. Updates the hbph_installer.ghx with the latest version pins and the release tags (this repo,
@@ -63,7 +63,7 @@ jobs:
         run: python3 .github/scripts/find_sibling_releases.py >> "$GITHUB_OUTPUT"
 
       # ---------------------------------------------------------------
-      # Fetch the latest version of each PH-Tools package from PyPI. Stops if
+      # Fetch the latest version of each library the installer pins. Stops if
       # PyPI does not show the latest tagged version yet: the installer pins
       # these versions exactly.
       # ---------------------------------------------------------------
@@ -82,7 +82,6 @@ jobs:
             "honeybee-ph==${{ steps.versions.outputs.honeybee_ph }}" \
             "PHX[all]==${{ steps.versions.outputs.PHX }}" \
             "PH-units==${{ steps.versions.outputs.PH_units }}" \
-            "honeybee-ref==${{ steps.versions.outputs.honeybee_ref }}" \
             honeybee-radiance \
             "git+https://github.com/PH-Tools/PH_GH_Component_IO.git@refs/tags/${{ steps.siblings.outputs.ph_gh_io_tag }}" \
             pytest
@@ -96,8 +95,7 @@ jobs:
           python3 scripts/update_requirements.py \
             --honeybee-ph=${{ steps.versions.outputs.honeybee_ph }} \
             --phx=${{ steps.versions.outputs.PHX }} \
-            --ph-units=${{ steps.versions.outputs.PH_units }} \
-            --honeybee-ref=${{ steps.versions.outputs.honeybee_ref }}
+            --ph-units=${{ steps.versions.outputs.PH_units }}
 
       # ---------------------------------------------------------------
       # Bump the component version in _component_info_.py
@@ -132,11 +130,8 @@ jobs:
             --ph-gh-io-tag=${{ steps.siblings.outputs.ph_gh_io_tag }}
 
       # ---------------------------------------------------------------
-      # Commit all changes, tag, and push
+      # Commit all changes, test the installer, and tag
       # ---------------------------------------------------------------
-      # main can move while this job runs (a PR merged after checkout), so
-      # rebase onto the current tip before tagging, and push branch + tag
-      # atomically so a rejected push never leaves an orphan tag.
       # The worker tests ran before the bump, and this commit skips CI, so the
       # installer is tested here, as it will be published: it must name this tag.
       - name: Commit and tag
@@ -147,31 +142,22 @@ jobs:
             honeybee-ph==${{ steps.versions.outputs.honeybee_ph }}
             PHX[all]==${{ steps.versions.outputs.PHX }}
             PH-units==${{ steps.versions.outputs.PH_units }}
-          RELEASE_DEPLOY_KEY: ${{ secrets.RELEASE_DEPLOY_KEY }}
         run: |
-          # -- The 'main: CI must pass' ruleset lets the deploy key bypass the required checks. GitHub Actions'
-          # -- own token cannot bypass a repository ruleset.
-          if [ -z "$RELEASE_DEPLOY_KEY" ]; then
-            echo "::error::Secret RELEASE_DEPLOY_KEY is empty. Add a write deploy key to the repository and store its private key in that secret."
-            exit 1
-          fi
-          key="$RUNNER_TEMP/release_deploy_key"
-          trap 'rm -f "$key"' EXIT
-          (umask 077 && printf '%s\n' "$RELEASE_DEPLOY_KEY" > "$key")
-          export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
           git add -A
           git commit -m "release: Honeybee-PH $TAG [skip ci]"
-          for attempt in 1 2 3; do
-            git pull --rebase origin main
-            PYTHONDONTWRITEBYTECODE=1 python -m pytest -p no:cacheprovider tests/test_installer.py
-            git tag -f "$TAG"
-            if git push --atomic "git@${GITHUB_SERVER_URL#https://}:${GITHUB_REPOSITORY}.git" HEAD:main "refs/tags/$TAG"; then
-              exit 0
-            fi
-            echo "Push rejected (attempt $attempt); main moved, retrying"
-            sleep 5
-          done
-          exit 1
+          PYTHONDONTWRITEBYTECODE=1 python -m pytest -p no:cacheprovider tests/test_installer.py
+          git tag "$TAG"
+
+      # ---------------------------------------------------------------
+      # Push the commit and the tag
+      # ---------------------------------------------------------------
+      # The only step with the deploy key. The release stops here if main moved
+      # while this job ran: see the script.
+      - name: Push the release
+        env:
+          TAG: v${{ steps.bump.outputs.new_version }}
+          RELEASE_DEPLOY_KEY: ${{ secrets.RELEASE_DEPLOY_KEY }}
+        run: bash .github/scripts/push_release.sh
 
       # ---------------------------------------------------------------
       # Create a GitHub Release (users see this)
@@ -196,6 +182,5 @@ jobs:
             | honeybee-ph | ${{ steps.versions.outputs.honeybee_ph }} |
             | PHX | ${{ steps.versions.outputs.PHX }} |
             | PH-units | ${{ steps.versions.outputs.PH_units }} |
-            | honeybee-ref | ${{ steps.versions.outputs.honeybee_ref }} |
             | Honeybee-PH+ components | ${{ steps.siblings.outputs.hbph_plus_tag }} |
             | PH_GH_Component_IO | ${{ steps.siblings.outputs.ph_gh_io_tag }} |
