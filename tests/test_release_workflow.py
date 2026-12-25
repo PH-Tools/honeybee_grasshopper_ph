@@ -51,6 +51,7 @@ def job(tmp_path, monkeypatch):
     _git(tmp_path, "init", "--quiet", "--bare", str(remote))
     _git(tmp_path, "clone", "--quiet", str(remote), str(clone))
     _git(clone, "config", "url.{}.insteadOf".format(remote), "git@github.com:PH-Tools/test.git")
+    _git(clone, "commit", "--quiet", "--allow-empty", "-m", "first")
     _git(clone, "commit", "--quiet", "--allow-empty", "-m", "tested")
     _git(clone, "push", "--quiet", "origin", "HEAD:main")
     _git(clone, "commit", "--quiet", "--allow-empty", "-m", "release")
@@ -84,7 +85,7 @@ def _add_hook(path: Path, script: str) -> None:
 def test_the_push_publishes_the_commit_and_the_tag_and_runs_no_hook(job):
     _add_hook(job / ".git" / "hooks" / "pre-push", "exit 1\n")
     code, _, published = _push(job)
-    assert (code, published) == (0, ["release", "tested", "v9.8.7"])
+    assert (code, published) == (0, ["release", "tested", "first", "v9.8.7"])
 
 
 def test_the_release_stops_if_main_moved(job):
@@ -96,14 +97,22 @@ def test_the_release_stops_if_main_moved(job):
         "{}:main".format(_git(job, "commit-tree", "HEAD^{tree}", "-p", "HEAD~1", "-m", "merged")),
     )
     code, output, published = _push(job)
-    assert (code, published) == (1, ["merged", "tested"])
+    assert (code, published) == (1, ["merged", "tested", "first"])
+    assert "::error::main moved" in output
+
+
+def test_the_release_stops_if_main_went_back(job):
+    """The release commit is still ahead of an older 'main', so a plain push would bring back what was removed."""
+    _git(job, "push", "--quiet", "--force", "origin", "HEAD~2:main")
+    code, output, published = _push(job)
+    assert (code, published) == (1, ["first"])
     assert "::error::main moved" in output
 
 
 def test_a_refused_push_names_the_key_and_the_ruleset(job):
     _add_hook(job.parent / "remote.git" / "hooks" / "pre-receive", "exit 1\n")
     code, output, published = _push(job)
-    assert (code, published) == (1, ["tested"])
+    assert (code, published) == (1, ["tested", "first"])
     assert "main has not moved" in output
 
 
@@ -113,5 +122,5 @@ def test_the_release_goes_on_if_the_connection_broke_after_the_push(job):
     _git(job, "config", "--remove-section", "url.{}".format(job.parent / "remote.git"))
     _git(job, "config", "url.{}.insteadOf".format(job.parent / "no_such_remote"), "git@github.com:PH-Tools/test.git")
     code, output, published = _push(job)
-    assert (code, published) == (0, ["release", "tested", "v9.8.7"])
+    assert (code, published) == (0, ["release", "tested", "first", "v9.8.7"])
     assert "The release goes on" in output

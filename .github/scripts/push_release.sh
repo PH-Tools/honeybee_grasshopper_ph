@@ -8,6 +8,9 @@
 # changes that the job did not test. The push is atomic, so a refused one leaves no tag behind.
 set -euo pipefail
 
+# -- The system's git and ssh, not a command of the same name from a package installed earlier in the job.
+export PATH=/usr/bin:/bin
+
 # -- The 'main: CI must pass' ruleset lets the deploy key bypass the required checks. GitHub Actions' own token
 # -- cannot bypass a repository ruleset.
 if [ -z "$RELEASE_DEPLOY_KEY" ]; then
@@ -19,8 +22,12 @@ trap 'rm -f "$key"' EXIT
 (umask 077 && printf '%s\n' "$RELEASE_DEPLOY_KEY" > "$key")
 export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
 
-# -- No hooks: a package installed earlier in the job could have added one, and it would run with the key.
-if git -c core.hooksPath=/dev/null push --atomic "git@${GITHUB_SERVER_URL#https://}:${GITHUB_REPOSITORY}.git" HEAD:main "refs/tags/$TAG"; then
+released=$(git rev-parse HEAD)
+tested=$(git rev-parse HEAD~1)
+# -- No hooks: an installed package could have added one, and it would run with the key.
+# -- The lease makes GitHub refuse the push unless main is still the tested commit. It overwrites nothing: the
+# -- release commit is the child of that commit.
+if git -c core.hooksPath=/dev/null push --atomic "--force-with-lease=main:$tested" "git@${GITHUB_SERVER_URL#https://}:${GITHUB_REPOSITORY}.git" HEAD:main "refs/tags/$TAG"; then
   exit 0
 fi
 
@@ -29,8 +36,6 @@ if ! refs=$(git ls-remote origin refs/heads/main "refs/tags/$TAG"); then
   echo "::error::The push of $TAG failed, and GitHub did not answer. Check whether the tag $TAG is on GitHub before you start a new run."
   exit 1
 fi
-released=$(git rev-parse HEAD)
-tested=$(git rev-parse HEAD~1)
 tip=$(awk '$2 == "refs/heads/main" {print $1}' <<< "$refs")
 tagged=$(awk -v ref="refs/tags/$TAG" '$2 == ref {print $1}' <<< "$refs")
 if [ "$tagged" = "$released" ]; then
