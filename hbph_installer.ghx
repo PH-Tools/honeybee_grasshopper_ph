@@ -251,7 +251,7 @@
                     <item name="Name" type_name="gh_string" type_code="10">Scribble</item>
                     <item name="NickName" type_name="gh_string" type_code="10">Scribble</item>
                     <item name="Size" type_name="gh_single" type_code="5">50</item>
-                    <item name="Text" type_name="gh_string" type_code="10">DEC 24, 2026 [v2.1.0]</item>
+                    <item name="Text" type_name="gh_string" type_code="10">DEC 27, 2026 [v2.1.1]</item>
                   </items>
                   <chunks count="1">
                     <chunk name="Attributes">
@@ -594,7 +594,7 @@ MIN_VER_LBT_GH = (1, 9, 1)
 
 # -- The release of each GitHub repo that this installer downloads. The release workflow writes
 # -- these lines (scripts/update_installer_ghx.py) and stops if it cannot find one of them.
-HBPH_GH_TAG = 'v2.1.0'
+HBPH_GH_TAG = 'v2.1.1'
 HBPH_PLUS_GH_TAG = 'v2.0.0'
 PH_GH_IO_TAG = 'v0.0.8'
 
@@ -1347,9 +1347,9 @@ EM January 9, 2026</item>
                     <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
                     <item name="UserText" type_name="gh_string" type_code="10">plotly&gt;=5.24.1
 ladybug-rhino&gt;=1.44.9
-honeybee-ph==2.0.3
-PHX[all]==2.1.28
-PH-units==1.5.43</item>
+honeybee-ph==2.0.10
+PHX[all]==2.1.45
+PH-units==1.5.44</item>
                   </items>
                   <chunks count="2">
                     <chunk name="Attributes">
