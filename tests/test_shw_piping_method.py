@@ -164,8 +164,8 @@ CALCULATOR_INPUTS = ["fixture_effectiveness", "fixture_effectiveness_value", "al
 @pytest.mark.parametrize(
     "method, names",
     [
-        (valid_methods[0], ["length", "pipe_diameter"]),
-        (valid_methods[1], ["pipe_material", "pipe_diameter", "num_bathrooms"]),
+        (valid_methods[0], ["pipe_diameter", "length"]),
+        (valid_methods[1], ["pipe_diameter", "pipe_material", "num_bathrooms"]),
         (valid_methods[2], CALCULATOR_INPUTS),
         (valid_methods[3], CALCULATOR_INPUTS),
         (None, []),
@@ -175,6 +175,16 @@ def test_the_method_sets_the_input_nodes(method, names):
     inputs = get_component_inputs(method)
 
     assert [inputs[i].name for i in sorted(inputs)] == names
+
+
+@pytest.mark.parametrize("material", ["1", "2-COPPER_L", "6"])
+def test_a_pipe_material_left_connected_never_sets_the_fixtures(fake_igh, material):
+    (node,) = [i for i, node in get_component_inputs("2").items() if node.name == "pipe_material"]
+
+    method = _method(fake_igh, "3", **{get_component_inputs("3")[node].name: material})
+
+    assert method.fixture_effectiveness.number == 2
+    assert "is not used" in fake_igh.warnings[0]
 
 
 def test_a_blank_method_asks_for_one(fake_igh):

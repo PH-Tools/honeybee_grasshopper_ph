@@ -32,18 +32,22 @@ except ImportError as e:
 # -- Functions for configuring the GH Component input nodes.
 # -- Inputs which take units or a "1-Name" selection use a Str hint: a number hint would refuse the text.
 
+# -- A wire stays on its node when the method changes, and is then read as that method's input. So the nodes are
+# -- ordered to refuse a value left from another method: a pipe material must never become a fixture type.
+
 inputs_individual_pipes = {
     1: ComponentInput(
-        _name="length",
-        _description="(str) Optional. The sum of the pipe lengths from the hot water source to each tap, "
-        'with units (ie: "120 ft"). A number without units is in meters. '
+        _name="pipe_diameter",
+        _description='(str) Optional. The nominal pipe diameter, with units as a decimal (ie: "0.5 in"). '
+        "A number without units is in millimeters. "
         "Leave blank to use the piping which is connected to the SHW System.",
         _type_hint=Component.NewStrHint(),
     ),
     2: ComponentInput(
-        _name="pipe_diameter",
-        _description='(str) Optional. The nominal pipe diameter, with units as a decimal (ie: "0.5 in"). '
-        "A number without units is in millimeters. "
+        _name="length",
+        _description="(str) Optional. The sum of the pipe lengths from the hot water source to each tap, "
+        'with units (ie: "120 ft"). A number without units is in meters. '
+        "This is the total for all the SHW Systems in the Building Segment. "
         "Leave blank to use the piping which is connected to the SHW System.",
         _type_hint=Component.NewStrHint(),
     ),
@@ -51,16 +55,16 @@ inputs_individual_pipes = {
 
 inputs_simplified_calculator = {
     1: ComponentInput(
+        _name="pipe_diameter",
+        _description='(str) The nominal pipe diameter, with units as a decimal (ie: "0.5 in"). '
+        "A number without units is in millimeters. Default: 25.4 mm (1 in).",
+        _type_hint=Component.NewStrHint(),
+    ),
+    2: ComponentInput(
         _name="pipe_material",
         _description="(str) The pipe material. Default: 2-COPPER_L. Input either -\n{}".format(
             "\n".join(PhHvacPipeMaterial.allowed)
         ),
-        _type_hint=Component.NewStrHint(),
-    ),
-    2: ComponentInput(
-        _name="pipe_diameter",
-        _description='(str) The nominal pipe diameter, with units as a decimal (ie: "0.5 in"). '
-        "A number without units is in millimeters. Default: 25.4 mm (1 in).",
         _type_hint=Component.NewStrHint(),
     ),
     3: ComponentInput(
