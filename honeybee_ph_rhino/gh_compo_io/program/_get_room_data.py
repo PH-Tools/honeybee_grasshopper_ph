@@ -16,7 +16,7 @@ except ImportError as e:
     raise ImportError("\nFailed to import honeybee_energy:\n\t{}".format(e))
 
 try:
-    from honeybee_energy_ph.dwellings import get_dwelling_obj
+    from honeybee_energy_ph.dwellings import get_dwelling_obj, total_dwelling_count
     from honeybee_energy_ph.properties.load.people import PeoplePhProperties
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_energy_ph:\n\t{}".format(e))
@@ -66,9 +66,8 @@ def room_is_dwelling(_hb_room):
 
 def get_num_dwellings(_hb_rooms):
     # type: (list[Room]) -> int
-    """Return the total number of dwellings in the list of HB-Rooms."""
-    ph_dwelling_objs = {r.properties.energy.people.properties.ph.dwellings for r in _hb_rooms}  # type: ignore
-    return sum(d.num_dwellings for d in ph_dwelling_objs)
+    """Return the total number of dwellings in the list of HB-Rooms. A Room without 'People' has none."""
+    return total_dwelling_count(_hb_rooms)
 
 
 def get_room_floor_area_ft2(_hb_room, _IGH):
