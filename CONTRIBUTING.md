@@ -52,7 +52,8 @@ Model and export logic is tested upstream, in `honeybee_ph` and `PHX`.
 ### `.ghuser` files are regenerated, not edited
 
 The files in `user_objects/` are binary Grasshopper artifacts. They are rebuilt *inside*
-Grasshopper by running the maintainer's export util on the canvas, and the
+Grasshopper: the changed component is saved over its installed `.ghuser` (File → Create User
+Object), then the maintainer's export util copies the installed files to this repo. The
 regenerated `src/*.py` and `user_objects/*.ghuser` are committed together.
 
 **Most contributors cannot do this step, and that is completely fine** — it needs Rhino and
