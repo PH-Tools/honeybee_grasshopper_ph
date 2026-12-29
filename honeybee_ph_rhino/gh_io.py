@@ -714,12 +714,29 @@ def _get_name_of_unused_value(_node):
     return None
 
 
+def _warn_about_missing_nodes(IGH, _input_items):
+    # type: (IGH, List[ComponentInput]) -> None
+    """Show one warning which names the inputs that have no node. Blank placeholders are not named.
+
+    A component keeps its number of nodes in a saved file, so an older one can have too few for its type.
+    """
+    labels = [_get_labels(input_item)[0] for input_item in _input_items]
+    missing = ["'{}'".format(label) for label in labels if not _is_blank_label(label)]
+    if missing:
+        IGH.warning(
+            "This component has too few input nodes for its type. Not shown: {}. "
+            "Replace it with a new one from the toolbar. "
+            "If the new one shows this warning too, update Honeybee-PH.".format(", ".join(missing))
+        )
+
+
 def setup_component_inputs(IGH, _input_dict, _start_i=1, _end_i=20):
     # type: (IGH, Dict[int, ComponentInput], int, int) -> None
     """Dynamic GH component input node configuration.
 
     A value which was connected to another input, before the type changed, gets a warning here
     and is left out by 'get_component_input_values'.
+    If the component has too few nodes for the inputs, one warning names the inputs without a node.
 
     Arguments:
     ----------
@@ -740,6 +757,7 @@ def setup_component_inputs(IGH, _input_dict, _start_i=1, _end_i=20):
             input_node = IGH.ghenv.Component.Params.Input[input_num]
         except ValueError:
             # -- past end of component inputs
+            _warn_about_missing_nodes(IGH, [_input_dict[i] for i in range(input_num, _end_i) if i in _input_dict])
             break
 
         label = _get_labels(input_item)[0]
