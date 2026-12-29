@@ -67,7 +67,7 @@ def check_for_rooms_without_people(_hb_rooms, _IGH):
         "Warning: There is no 'People' property assigned to room: '{}'. This calculator treats a room "
         "without 'People' as non-residential, and leaves it out. That is correct for a corridor or a "
         "similar room. If the room is part of a dwelling, use the HB-PH 'Set Dwelling' component first, "
-        "and then the HB-PH 'Set Occupancy' component to assign the number of bedrooms per-HB-Room.".format(
+        "and then the HB-PH 'Set Res Occupancy' component to assign the number of bedrooms per-HB-Room.".format(
             "', '".join(names)
         )
     )
@@ -82,6 +82,7 @@ def check_res_room_inputs(_hb_rooms, _IGH):
         msg = "Warning: No Residential HB-Rooms found?"
         print(msg)
         _IGH.warning(msg)
+        return
 
     # -- Check the HBE-Stories
     if stories_error(_hb_rooms):

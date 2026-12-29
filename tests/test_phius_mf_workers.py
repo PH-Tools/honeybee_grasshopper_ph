@@ -65,7 +65,9 @@ def test_residential_names_the_rooms_without_people_and_leaves_them_out(fake_igh
 def test_residential_names_a_room_without_people_when_no_room_is_a_dwelling(fake_igh):
     result = GHCompo_GetPhiusMFResidentialLoadData(fake_igh, [_room("Corridor_1", people=False)]).run()
 
-    assert [m for m in fake_igh.warnings if "'People'" in m and "'Corridor_1'" in m]
+    people_msg, no_rooms_msg = fake_igh.warnings  # -- No message about the stories: there is no room to sort
+    assert "'People'" in people_msg and "'Corridor_1'" in people_msg
+    assert "No Residential HB-Rooms" in no_rooms_msg
     assert result[2:] == (0, 0, 0, 0, [])
 
 
@@ -81,6 +83,7 @@ def test_non_residential_counts_a_room_without_people(fake_igh):
     corridor = _room("Corridor", people=False)
 
     result = GHCompo_GetPhiusMFNonResidentialLoadData(fake_igh, _dwellings() + [corridor]).run()
+    assert fake_igh.warnings + fake_igh.errors + fake_igh.remarks == []
     expected = GHCompo_GetPhiusMFNonResidentialLoadData(fake_igh, [_room("Corridor")]).run()
 
     assert result[-1] == [corridor]
