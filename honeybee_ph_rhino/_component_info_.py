@@ -187,6 +187,12 @@ COMPONENT_PARAMS = {
         "Category": CATEGORY,
         "SubCategory": 1,
     },
+    "HBPH - Create SHW Piping Method": {
+        "NickName": "Create SHW Piping Method",
+        "Message": RELEASE_VERSION,
+        "Category": CATEGORY,
+        "SubCategory": 1,
+    },
     "HBPH - Create SHW System": {
         "NickName": "Create SHW Sys",
         "Message": RELEASE_VERSION,
