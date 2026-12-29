@@ -32,7 +32,7 @@ any components to the HB-Energy model. If you need to model mechancial equipment
 / OpenStudio simulation then you must also use the Honeybee-Energy / IronBug components to setup
 those devices separate from the inputs defined on the component here.
 -
-EM April 21, 2024
+EM December 28, 2026
 
     Args:
         
@@ -64,6 +64,10 @@ EM April 21, 2024
             
         _recirc_piping: List[PhPipeElement] A List of any Recirculation Piping elements to
             add to the System.
+        
+        piping_method_: [PhHwPipingMethod] Optional. The hot water piping calculation method
+            from an 'HBPH - Create SHW Piping Method' component. If nothing is connected, the
+            WUFI-Passive and METr exports use their default method, with low-flow fixtures.
     
     Returns:
         hb_shw_: [PhHotWaterSystem] A new PH-HVAC Hot Water System object which can be applied 
@@ -114,6 +118,7 @@ gh_compo_interface = gh_compo_io.GHCompo_CreateSHWSystem(
     _distribution_piping,
     _num_tap_points_,
     _recirc_piping,
+    piping_method_,
 )
 
 hb_shw_ = gh_compo_interface.run()

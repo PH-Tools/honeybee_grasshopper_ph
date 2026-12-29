@@ -2,7 +2,7 @@
 
 Master index of tracked planning work in honeybee_grasshopper_ph.
 
-_Last updated: 2026-12-24_
+_Last updated: 2026-12-28_
 
 ## Active / current work
 
@@ -17,6 +17,7 @@ _Last updated: 2026-12-24_
 
 | Item | Kind | Status | Pointer |
 |------|------|--------|---------|
+| Create SHW Piping Method component, and `piping_method_` on Create SHW System | Feature (cross-repo; `honeybee_ph` [#135](https://github.com/PH-Tools/honeybee_ph/issues/135), PHX [#194](https://github.com/PH-Tools/PHX/issues/194)) | **Merged to main** (2026-12-28), not yet released. Canvas-verified: each method in the HBJSON, and Standard and Low flow in the METr JSON and the WUFI XML | issue-only ([#106](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/106)) |
 | Shared collections: one object per system or Thermal Bridge, shared by the HB Rooms it serves | Refactor (cross-repo; packet owned by `honeybee_ph`) | **Complete** — released v2.0.0 (2026-12-22, PR [#144](https://github.com/PH-Tools/honeybee_grasshopper_ph/pull/144)); native replays kept in `scripts/`, see `context/TECH_STACK.md` | [`honeybee_ph/planning/archive/unified-model-registry-v2/`](https://github.com/PH-Tools/honeybee_ph/tree/main/planning/archive/unified-model-registry-v2) |
 | Create Exhaust Ventilator: `_quantity` input | Feature (follow-up to [PHX#177](https://github.com/PH-Tools/PHX/issues/177)) | **Complete** — released v1.45.0 (2026-12-07, PR [#107](https://github.com/PH-Tools/honeybee_grasshopper_ph/pull/107)). A canvas export with quantity 3 was not run | issue-only |
 | Installer requires `PHX[all]` | Refactor (cross-repo; packet owned by PHX) | **Complete** — released v1.44.1 (2026-12-04, PR [#102](https://github.com/PH-Tools/honeybee_grasshopper_ph/pull/102)); fresh installs confirmed on macOS and Windows. [#104](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/104) was fixed in v2.0.0; [#103](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/103) and [#105](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/105) are open | [PHX#157](https://github.com/PH-Tools/PHX/issues/157); PHX `planning/archive/optional-dependency-extras.md` §4.1 |
