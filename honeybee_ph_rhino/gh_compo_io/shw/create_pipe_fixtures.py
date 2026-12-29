@@ -31,6 +31,7 @@ except ImportError as e:
 try:
     from honeybee_ph_rhino import gh_io
     from honeybee_ph_rhino.gh_compo_io import ghio_validators
+    from honeybee_ph_rhino.gh_compo_io.shw._pipe_diameter import check_pipe_diameters
     from honeybee_ph_rhino.gh_compo_io.shw._pipe_identifiers import name_pipe_element
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph_rhino:\n\t{}".format(e))
@@ -44,7 +45,6 @@ class _FixturePipeBuilder(object):
     """
 
     display_name = ghio_validators.HBName("display_name", default="_unnamed_fixture_pipe_")
-    pipe_diameter_mm = ghio_validators.UnitMM("pipe_diameter_mm", default="12.7 MM")
     water_temp_c = ghio_validators.UnitDegreeC("water_temp_c", default="60.0 C")
 
     def __init__(self, IGH, display_name, pipe_material, pipe_diameter_mm, geometry, water_temp_c):
@@ -128,6 +128,9 @@ class GHCompo_CreateSHWFixturePipes(object):
     def collect_fixture_data(self):
         # type: () -> List[Dict]
         """Organize all the input data, fill in any missing bits using 'clean_get'."""
+        diameters_mm = check_pipe_diameters(
+            self.IGH, [clean_get(self.pipe_diameter_mm, i, "12.7 MM") for i in range(len(self.geometry))]
+        )
         fixture_data = []
         for i in range(len(self.geometry)):
             fixture_data.append(
@@ -135,7 +138,7 @@ class GHCompo_CreateSHWFixturePipes(object):
                     "IGH": self.IGH,
                     "display_name": clean_get(self.display_name, i, "_unnamed_fixture_") or "_unnamed_fixture_",
                     "pipe_material": input_to_int(clean_get(self.pipe_material, i, "2")),
-                    "pipe_diameter_mm": clean_get(self.pipe_diameter_mm, i, "12.7 MM"),
+                    "pipe_diameter_mm": diameters_mm[i],
                     "geometry": self.geometry[i],
                     "water_temp_c": clean_get(self.water_temp_c, i, "60.0 C"),
                 }
