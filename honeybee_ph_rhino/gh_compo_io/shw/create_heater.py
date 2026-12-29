@@ -198,6 +198,7 @@ inputs_heat_pump_annual = {
         _name="total_system_perf_ratio",
         _description=r"(float) Total annual system performance ratio of heat generator.",
         _type_hint=Component.NewFloatHint(),
+        _former_names=("annual_system_perf_ratio",),
     ),
 }
 
@@ -221,21 +222,25 @@ inputs_heat_pump_monthly = {
         _name="COP_1",
         _description=r"(float) The rated Coefficient of Performance (COP) at T='ambient_temp_1'",
         _type_hint=Component.NewFloatHint(),
+        _former_names=("rated_COP_at_T1",),
     ),
     5: ComponentInput(
         _name="COP_2",
         _description=r"(float) The rated Coefficient of Performance (COP) T='ambient_temp_2'",
         _type_hint=Component.NewFloatHint(),
+        _former_names=("rated_COP_at_T2",),
     ),
     6: ComponentInput(
         _name="ambient_temp_1",
         _description=r"(float) Temperature T1 (deg C)",
         _type_hint=Component.NewFloatHint(),
+        _former_names=("temp_T1",),
     ),
     7: ComponentInput(
         _name="ambient_temp_2",
         _description=r"(float) Temperature T2 (deg C)",
         _type_hint=Component.NewFloatHint(),
+        _former_names=("temp_T2",),
     ),
 }
 
