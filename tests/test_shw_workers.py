@@ -146,6 +146,7 @@ def test_a_heater_keeps_a_given_zero_or_false(fake_igh):
         (None, None, (None, None)),
         (4.0, None, (4.0, 0.25)),
         ("", 0.25, (4.0, 0.25)),
+        (4.0, "None", (4.0, 0.25)),  # -- A null item, as Grasshopper passes it on
         # -- Both typed: kept as typed if one is the rounded inverse of the other
         (4.11, 0.24, (4.11, 0.24)),
         (1.7, 0.58, (1.7, 0.58)),

@@ -33,14 +33,20 @@ def are_inverse(_cop, _ratio):
     return abs(1.0 / _cop - _ratio) <= 0.005 + tolerance or abs(1.0 / _ratio - _cop) <= 0.05 + tolerance
 
 
+def _is_blank(_input):
+    # type: (Any) -> bool
+    """True for a missing input. Grasshopper passes a null item on as the text 'None'."""
+    return _input is None or str(_input).strip().lower() in ("", "none")
+
+
 def match_cop_and_ratio(_cop, _ratio):
     # type: (Any, Any) -> Tuple[Optional[float], Optional[float]]
-    """Return the 'annual_COP' and the 'total_system_perf_ratio'. The one that is None is the inverse of the other.
+    """Return the 'annual_COP' and the 'total_system_perf_ratio'. A blank one is the inverse of the other.
 
-    Both stay None if neither is input. Raise ValueError if both are input and contradict each other.
+    Both are None if neither is input. Raise ValueError if both are input and contradict each other.
     """
-    cop = None if _cop is None else performance_value("annual_COP", _cop)
-    ratio = None if _ratio is None else performance_value("total_system_perf_ratio", _ratio)
+    cop = None if _is_blank(_cop) else performance_value("annual_COP", _cop)
+    ratio = None if _is_blank(_ratio) else performance_value("total_system_perf_ratio", _ratio)
 
     if cop is None and ratio is None:
         return None, None
