@@ -85,7 +85,15 @@ def test_create_elec_equip_builds_real_equipment(fake_igh) -> None:
 
 @pytest.mark.parametrize(
     "type_, code, warned",
-    [("1", 5, False), ("1", 3, True), ("4", 5, False), ("4", 1, True), ("13", 1, True), ("16", 8, False)],
+    [
+        ("1", 5, False),
+        ("1", 3, True),
+        ("4", 5, False),
+        ("4", 1, True),
+        ("13", 1, True),
+        ("16", 8, False),
+        ("16", 2, True),
+    ],
 )
 def test_a_reference_quantity_that_does_not_fit_the_type_is_used_with_a_warning(fake_igh, type_, code, warned) -> None:
     (equipment,) = GHCompo_CreateElecEquip(fake_igh, type_, {"reference_quantity": code}).run()

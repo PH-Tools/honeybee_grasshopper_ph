@@ -253,9 +253,10 @@ inputs_clothes_washer.update(
 inputs_clothes_dryer = _base_inputs(
     3,
     "2-CEF (enter the value in 'CEF')",
-    "Not used by the clothes dryer: WUFI/METr read 'CEF', PHPP reads 'energy_per_use_PHPP'.",
+    "(float) kWh/yr per unit. Only METr reads it, for dryer types 1 to 3 (clothesline and drying closets). "
+    "For the other types, WUFI/METr read 'CEF'. PHPP reads 'energy_per_use_PHPP'.",
     "(float) kWh/use. PHPP only; WUFI/METr ignore it. PHI default: 3.5.",
-    ("2-CEF", "not used", "kWh/use"),
+    ("2-CEF", "kWh/yr", "kWh/use"),
 )
 inputs_clothes_dryer[9] = ComponentInput(
     _name="combined_energy_factor",
@@ -529,13 +530,13 @@ class GHCompo_CreateElecEquip(object):
 
         return _equipment_obj
 
-    def check_reference_quantity(self, _equipment_obj):
-        # type: (ph_equipment.PhEquipment) -> None
-        """Warn if the 'reference_quantity' does not fit the type. It is used all the same."""
+    def check_reference_quantity(self):
+        # type: () -> None
+        """Warn if the user's 'reference_quantity' does not fit the type. It is used all the same."""
         # -- A code means the same for every type, so it stays in use when the type changes.
-        code = _equipment_obj.reference_quantity
+        is_set, code = _normalize_input_value("reference_quantity", self.input_dict.get("reference_quantity"), 0)
         codes = REF_QUANTITIES.get(self.equip_type)
-        if codes and code not in codes and code != _equipment_obj.DEFAULT_REFERENCE_QUANTITY:
+        if is_set and codes and code not in codes:
             self.IGH.warning(
                 "The 'ref_quantity' {} does not fit equipment type {}. Use {}. Codes: {}.".format(
                     code, self.equip_type, _join_codes(codes), REF_QUANTITY_CODES
@@ -548,10 +549,10 @@ class GHCompo_CreateElecEquip(object):
         if not self.ready:
             return equipment_
 
+        self.check_reference_quantity()
         for equip_class in self.get_equipment_classes():
             equipment_obj = equip_class()
             equipment_obj = self.set_object_attributes(equipment_obj)
-            self.check_reference_quantity(equipment_obj)
             equipment_.append(equipment_obj)
 
         return equipment_
