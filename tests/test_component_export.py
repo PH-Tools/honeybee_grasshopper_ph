@@ -3,10 +3,12 @@
 
 from __future__ import annotations
 
+import re
 import struct
 import zlib
 from pathlib import Path
 
+from honeybee_ph_rhino import gh_compo_io
 from honeybee_ph_rhino.gh_compo_io.shw._pipe_diameter import LISTED_SIZES, MM_PER_INCH
 
 FOLDER = Path(__file__).resolve().parent.parent / "honeybee_grasshopper_ph"
@@ -69,6 +71,34 @@ def test_each_src_file_is_the_script_of_its_component():
         "The script in src/ is not the one in user_objects/ for {}. Do not edit src/. Run the export util in "
         "Grasshopper and commit both folders. See '.ghuser files and the export step' in "
         "context/ARCHITECTURE.md.".format(wrong)
+    )
+
+
+def test_each_component_calls_a_class_that_exists():
+    """A component stayed in the release for more than a year after its class was removed (#146)."""
+    scripts = {path.stem: path.read_text(encoding="utf-8") for path in FOLDER.glob("src/*.py")}
+    assert scripts, "Found no components"
+    calls = {name: re.findall(r"\bgh_compo_io\.(GHCompo_\w+)", script) for name, script in scripts.items()}
+    unread = sorted(name for name in calls if not calls[name])
+    assert not unread, "No 'gh_compo_io.GHCompo_...' call in {}: teach this test to read it".format(unread)
+    missing = sorted((name, call) for name in calls for call in calls[name] if not hasattr(gh_compo_io, call))
+    assert not missing, (
+        "gh_compo_io does not export the class that these components call: {}. Export the class in "
+        "gh_compo_io/__init__.py. If the component is retired, delete it from user_objects and src, and from the "
+        "'honeybee_grasshopper_ph' folder in the Grasshopper UserObjects folder of your Rhino, or the next export "
+        "adds it again.".format(missing)
+    )
+
+
+def test_no_component_is_released_with_dev_on():
+    """With DEV on, a component imports its class from a module path that can change, not from gh_compo_io (#146)."""
+    scripts = {path.stem: path.read_text(encoding="utf-8") for path in FOLDER.glob("src/*.py")}
+    assert scripts, "Found no components"
+    dev = {name: re.findall(r"set_component_params\(ghenv, dev=(.*)\)", script) for name, script in scripts.items()}
+    wrong = sorted(name for name in dev if dev[name] != ["False"])
+    assert not wrong, (
+        "These components must call set_component_params(ghenv, dev=False): {}. Set it in Grasshopper, save the "
+        "component over its installed .ghuser, and run the export util.".format(wrong)
     )
 
 
