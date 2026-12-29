@@ -94,10 +94,12 @@ def test_no_component_is_released_with_dev_on():
     """With DEV on, a component imports its class from a module path that can change, not from gh_compo_io (#146)."""
     scripts = {path.stem: path.read_text(encoding="utf-8") for path in FOLDER.glob("src/*.py")}
     assert scripts, "Found no components"
-    dev = {name: re.findall(r"set_component_params\(ghenv, dev=(.*)\)", script) for name, script in scripts.items()}
-    wrong = sorted(name for name in dev if dev[name] != ["False"])
+    # -- Some scripts set DEV twice: the last assignment counts
+    dev = {name: re.findall(r"^\s*DEV\s*=\s*(.*)", script, re.MULTILINE)[-1:] for name, script in scripts.items()}
+    off = re.compile(r".*set_component_params\(ghenv,\s*dev\s*=\s*False\s*\)")
+    wrong = sorted(name for name in dev if not (dev[name] and off.match(dev[name][0])))
     assert not wrong, (
-        "These components must call set_component_params(ghenv, dev=False): {}. Set it in Grasshopper, save the "
+        "These components must end with DEV = ...set_component_params(ghenv, dev=False): {}. Set it in Grasshopper, save the "
         "component over its installed .ghuser, and run the export util.".format(wrong)
     )
 
