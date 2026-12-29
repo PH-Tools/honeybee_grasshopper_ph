@@ -313,8 +313,9 @@ def test_no_label_names_two_inputs_of_a_component(name):
 @pytest.mark.parametrize("gh_io", GH_IO.values(), ids=GH_IO.keys())
 @pytest.mark.parametrize("name", list(COMPONENTS))
 def test_one_warning_names_every_input_without_a_node(name, gh_io):
+    """A blank type has inputs on two components: it is type 1 of Create SHW Heater, and PHPP 9 of PHI Certification."""
     get_inputs, types, start = COMPONENTS[name]
-    for type_, count in itertools.product(types, range(start, node_count(name) + 1)):
+    for type_, count in itertools.product([None] + list(types), range(start, node_count(name) + 1)):
         canvas = Canvas(name, gh_io)
         del canvas.nodes[count:]
         canvas.solve(type_)
