@@ -48,7 +48,9 @@ EM May 21, 2024
 7-PE
 8-PEX_CTS_SDR
  
-        _diameter: (List[float]) default=12.7mm (1/2in) | The pipe diameter (m)
+        _diameter: (List[str]) default=12.7 mm (1/2 in) | The pipe diameter, with its units (ie: "12.7 mm"
+            or "0.5 in"). A number without units is in millimeters. WUFI-Passive and METr only have the
+            sizes in the 'HBPH - SHW Pipe Diameter' list.
 
         _water_temp: (List[float]) default=60.0C | The temperature of the water.
 

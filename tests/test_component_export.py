@@ -7,6 +7,8 @@ import struct
 import zlib
 from pathlib import Path
 
+from honeybee_ph_rhino.gh_compo_io.shw._pipe_diameter import LISTED_SIZES, MM_PER_INCH
+
 FOLDER = Path(__file__).resolve().parent.parent / "honeybee_grasshopper_ph"
 GH_STRING = 10  # The type code of a string in a Grasshopper archive
 
@@ -67,6 +69,17 @@ def test_each_src_file_is_the_script_of_its_component():
         "The script in src/ is not the one in user_objects/ for {}. Do not edit src/. Run the export util in "
         "Grasshopper and commit both folders. See '.ghuser files and the export step' in "
         "context/ARCHITECTURE.md.".format(wrong)
+    )
+
+
+def test_the_pipe_diameter_list_gives_the_listed_sizes():
+    """The list once gave WUFI's size numbers, which the SHW pipe components read as millimeters (#166)."""
+    archive = _component((FOLDER / "user_objects" / "HBPH - SHW Pipe Diameter.ghuser").read_bytes())
+    key = b"\x0aExpression" + struct.pack("<ii", -1, GH_STRING)
+    values = [part[1 : 1 + part[0]].decode("utf-8") for part in archive.split(key)[1:]]
+    assert values == ['"{:g} mm"'.format(inches * MM_PER_INCH) for _, inches in LISTED_SIZES], (
+        "The 'HBPH - SHW Pipe Diameter' list must give the sizes in shw/_pipe_diameter.py, with their units. Correct "
+        "the list in Grasshopper, save it over its installed .ghuser, and run the export util."
     )
 
 
