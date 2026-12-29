@@ -178,10 +178,10 @@ class GHCompo_SetPhiusMFResidentialRoomLoads(object):
             return
 
         msg = (
-            "Warning: These rooms are not a dwelling: '{}'. Each of them still gets a share of the residential "
-            "loads, and the residential appliances. Only connect the residential rooms here, for example from "
-            "'hb_residential_rooms_' of the 'Get Phius Multi-Family Residential Room Loads' component. If the "
-            "room is an apartment, use the HB-PH 'Set Dwelling' component on it first.".format("', '".join(names))
+            "Warning: These rooms are not a dwelling: '{}'. Each of them still gets the residential loads. "
+            "Only connect the residential rooms here, for example from 'hb_residential_rooms_' of the 'Get Phius "
+            "Multi-Family Residential Room Loads' component. If the room is an apartment, use the HB-PH 'Set "
+            "Dwelling' component on it first.".format("', '".join(names))
         )
         print(msg)
         self.IGH.warning(msg)

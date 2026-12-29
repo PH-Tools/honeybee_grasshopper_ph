@@ -211,11 +211,17 @@ def test_set_residential_loads_stops_on_a_room_without_people(fake_igh):
 def test_set_residential_loads_names_the_rooms_that_are_not_dwellings(fake_igh):
     rooms = _dwellings() + [_room("Office"), _room("Lobby")]
 
-    GHCompo_SetPhiusMFResidentialRoomLoads(fake_igh, [], 100.0, 50.0, 0.0, 0.0, rooms).run()
+    result = GHCompo_SetPhiusMFResidentialRoomLoads(fake_igh, [], 100.0, 50.0, 0.0, 0.0, rooms).run()
 
     (msg,) = fake_igh.warnings
     assert "not a dwelling: 'Office', 'Lobby'." in msg and "'Set Dwelling'" in msg and "Apt_" not in msg
     assert fake_igh.errors == []
+    # -- Every room still gets its share of the loads
+    assert [room.display_name for room in result] == ["Apt_1", "Apt_2", "Office", "Lobby"]
+    for room in result:
+        equipment = [load.properties.ph.ph_equipment for load in room.properties.energy.process_loads]
+        assert len(equipment) == 9
+        assert [e.energy_demand for e in equipment[5:7]] == [25.0, 12.5]
 
 
 def test_set_residential_loads_does_not_stop_when_no_room_is_a_dwelling(fake_igh):
