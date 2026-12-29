@@ -64,6 +64,12 @@ def room_is_dwelling(_hb_room):
     return get_dwelling_obj(_hb_room) is not None
 
 
+def get_rooms_without_spaces(_hb_rooms):
+    # type: (list[Room]) -> list[Room]
+    """Return the HB-Rooms which do not have any PH-Spaces."""
+    return [rm for rm in _hb_rooms if len(rm.properties.ph.spaces) == 0]  # type: ignore
+
+
 def get_num_dwellings(_hb_rooms):
     # type: (list[Room]) -> int
     """Return the total number of dwellings in the list of HB-Rooms. A Room without 'People' has none."""

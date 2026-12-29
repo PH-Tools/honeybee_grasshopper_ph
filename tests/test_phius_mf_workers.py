@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
-"""The Phius Multi-Family components take HB Rooms without a 'People' load.
+"""The Phius Multi-Family components with HB Rooms without a 'People' load, or without PH-Spaces.
 
 https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/190
 https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/192
+https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/194
 """
 
 from __future__ import annotations
@@ -82,6 +83,50 @@ def test_residential_rooms_without_spaces_give_only_the_spaces_message(fake_igh)
     (msg,) = fake_igh.errors
     assert "no PH-Spaces assigned to room: 'Apt_1'" in msg
     assert fake_igh.warnings == []
+
+
+def test_residential_stops_with_empty_outputs_when_a_dwelling_has_no_spaces(fake_igh):
+    no_spaces = [_room(n, dwelling=True, spaces=False) for n in ("Apt_3", "Apt_4")]
+    rooms = _dwellings() + no_spaces + [_room("Office", spaces=False)]
+
+    result = GHCompo_GetPhiusMFResidentialLoadData(fake_igh, rooms).run()
+
+    (msg,) = fake_igh.errors
+    assert "no PH-Spaces assigned to room: 'Apt_3', 'Apt_4'." in msg
+    assert "Apt_1" not in msg and "Apt_2" not in msg and "Office" not in msg
+    assert result == GHCompo_GetPhiusMFResidentialLoadData(fake_igh, []).run()
+
+
+def test_residential_does_not_stop_on_a_non_residential_room_without_spaces(fake_igh):
+    apartments = _dwellings()
+
+    result = GHCompo_GetPhiusMFResidentialLoadData(fake_igh, apartments + [_room("Office", spaces=False)]).run()
+
+    assert fake_igh.warnings + fake_igh.errors == []
+    assert result == GHCompo_GetPhiusMFResidentialLoadData(fake_igh, apartments).run()
+    assert result[2] > 0 and result[-1] == apartments
+
+
+def test_non_residential_names_the_rooms_without_spaces_and_does_not_stop(fake_igh):
+    office = _room("Office")
+    no_spaces = [_room("Shaft", spaces=False), _room("Attic", people=False, spaces=False)]
+    rooms = [office] + no_spaces + _dwellings(spaces=False)
+
+    result = GHCompo_GetPhiusMFNonResidentialLoadData(fake_igh, rooms).run()
+
+    (msg,) = fake_igh.warnings
+    assert "no PH-Spaces assigned to room: 'Shaft', 'Attic'." in msg
+    assert "Office" not in msg and "Apt_" not in msg
+    assert fake_igh.errors == []
+    assert result[-1] == [office] + no_spaces
+    assert result[:-1] == GHCompo_GetPhiusMFNonResidentialLoadData(fake_igh, [office]).run()[:-1]
+    assert result[3] > 0 and result[4] > 0
+
+
+def test_non_residential_gives_no_warning_when_only_a_dwelling_has_no_spaces(fake_igh):
+    GHCompo_GetPhiusMFNonResidentialLoadData(fake_igh, [_room("Office")] + _dwellings(spaces=False)).run()
+
+    assert fake_igh.warnings + fake_igh.errors + fake_igh.remarks == []
 
 
 def test_non_residential_counts_a_room_without_people(fake_igh):

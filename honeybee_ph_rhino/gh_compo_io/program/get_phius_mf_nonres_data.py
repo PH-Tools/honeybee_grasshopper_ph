@@ -29,12 +29,29 @@ except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph_rhino:\n\t{}".format(e))
 
 try:
-    from honeybee_ph_rhino.gh_compo_io.program._get_room_data import room_is_dwelling
+    from honeybee_ph_rhino.gh_compo_io.program._get_room_data import get_rooms_without_spaces, room_is_dwelling
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph_rhino:\n\t{}".format(e))
 
 
 # -----------------------------------------------------------------------------
+
+
+def check_for_rooms_without_spaces(_hb_rooms, _IGH):
+    # type: (list[Room], gh_io.IGH) -> None
+    """Warn about the Honeybee-Rooms with no PH-Spaces, which are not in the totals."""
+    names = [rm.display_name for rm in get_rooms_without_spaces(_hb_rooms)]
+    if not names:
+        return
+
+    msg = (
+        "Warning: There are no PH-Spaces assigned to room: '{}'. A room without PH-Spaces is not included "
+        "in the totals. That is correct for a shaft, an attic, or a similar room. If the room should be "
+        "included, use the HB-PH 'Create Spaces' and 'Add Spaces' components to add Spaces to it "
+        "first.".format("', '".join(names))
+    )
+    print(msg)
+    _IGH.warning(msg)
 
 
 def get_PhiusNonResRooms(_hb_rooms, _area_unit):
@@ -110,6 +127,7 @@ class GHCompo_GetPhiusMFNonResidentialLoadData(object):
         # ---------------------------------------------------------------------
         # -- Break out the Non-Res. HB-Rooms, Create Non-Res. Spaces
         hb_nonres_rooms = [rm for rm in self.hb_rooms if not room_is_dwelling(rm)]
+        check_for_rooms_without_spaces(hb_nonres_rooms, self.IGH)
         phius_non_res_rooms = get_PhiusNonResRooms(hb_nonres_rooms, self.IGH.get_rhino_areas_unit_name())
 
         # ---------------------------------------------------------------------
