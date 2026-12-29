@@ -53,6 +53,9 @@ _BOILER_FUELS = {
 # -- The performance inputs of a heat pump, which cannot be zero or less.
 _HEAT_PUMP_PERFORMANCE = ("annual_COP", "total_system_perf_ratio", "monthly_COPS")
 
+# -- The list inputs of a monthly heat pump, which has two rating points.
+_MONTHLY_POINTS = ("monthly_COPS", "monthly_temps")
+
 # -- The input for each cooling mode of a heat pump's Cooling Params
 _COOLING_INPUTS = (
     ("ventilation", "_cooling_params_ventilation_air"),
@@ -113,12 +116,14 @@ inputs_heat_pump_annual.update(
     {
         3: ComponentInput(
             _name="annual_COP",
-            _description="COP: energy-out/energy-in",
+            _description="COP: energy-out/energy-in. If only the 'total_system_perf_ratio' is input, this is its inverse. "
+            "If neither is input, it is 2.5.",
             _type_hint=Component.NewStrHint(),
         ),
         4: ComponentInput(
             _name="total_system_perf_ratio",
-            _description="Inverse of the COP. energy-in/energy-out",
+            _description="Inverse of the COP. energy-in/energy-out. If blank, it is calculated from the 'annual_COP'. "
+            "If both are input, they have to agree.",
             _type_hint=Component.NewStrHint(),
         ),
         6: ComponentInput(
@@ -137,14 +142,16 @@ inputs_heat_pump_monthly.update(
     {
         3: ComponentInput(
             _name="monthly_COPS",
-            _description="(list[float]): A List of COP values.",
+            _description="(list[float]): One or two COP values, one for each rating point. "
+            "A single value is used for both points.",
             _access=1,
             _type_hint=Component.NewStrHint(),
             _target_unit="W/W",
         ),
         4: ComponentInput(
             _name="monthly_temps",
-            _description="(list[float]): A List of temp [deg C] values.",
+            _description="(list[float]): One or two ambient temp [deg C] values, one for each rating point, "
+            "in the same order as the COP values. A single value is used for both points.",
             _access=1,
             _type_hint=Component.NewStrHint(),
             _target_unit="C",
@@ -236,6 +243,26 @@ def performance_value(_name, _input):
     if not value > 0:
         raise ValueError("Error: input for '{}' must be greater than 0. Got: {}.".format(_name, _input))
     return value
+
+
+def check_monthly_points(_name, _input):
+    # type: (str, Any) -> None
+    """Raise ValueError for more values than a monthly heat pump has rating points. It would drop them silently."""
+    if isinstance(_input, (list, tuple, set)) and len(_input) > 2:
+        raise ValueError(
+            "Error: input for '{}' takes one or two values. Got: {}. A monthly heat pump has only two "
+            "rating points.".format(_name, len(_input))
+        )
+
+
+def are_inverse(_cop, _ratio):
+    # type: (float, float) -> bool
+    """True if the ratio is within 0.005 of 1/COP, or the COP is within 0.05 of 1/ratio.
+
+    That is the most that rounding a ratio to 2 decimals, or a COP to 1 decimal, can change it.
+    """
+    tolerance = 1e-9  # -- So that a value exactly halfway, such as 0.13 for a COP of 8, agrees
+    return abs(1.0 / _cop - _ratio) <= 0.005 + tolerance or abs(1.0 / _ratio - _cop) <= 0.05 + tolerance
 
 
 class GHCompo_CreateSpaceConditioningSystem(object):
@@ -342,6 +369,9 @@ class GHCompo_CreateSpaceConditioningSystem(object):
             if is_blank(user_input):
                 continue
 
+            if attr_name in _MONTHLY_POINTS:
+                check_monthly_points(attr_name, user_input)
+
             # -- Find the GH-Component's Input Node for the attribute so we can check the unit-conversion (if any)
             gh_compo_input = get_component_input_by_name(self.gh_component_input_group, attr_name)
             if gh_compo_input:
@@ -364,6 +394,9 @@ class GHCompo_CreateSpaceConditioningSystem(object):
             # -- Set the attribute value
             setattr(new_heating_system, attr_name, user_input)
 
+        if isinstance(new_heating_system, heat_pumps.PhHeatPumpAnnual):
+            self.match_performance_ratio_to_cop(new_heating_system)
+
         new_heating_system.percent_coverage = self.heating_percent_coverage
         new_heating_system.display_name = self.display_name
 
@@ -379,6 +412,24 @@ class GHCompo_CreateSpaceConditioningSystem(object):
         self.warn_cooling_without_dehumidification(new_heating_system)
 
         return new_heating_system
+
+    def match_performance_ratio_to_cop(self, _system):
+        # type: (heat_pumps.PhHeatPumpAnnual) -> None
+        """Calculate the COP or the performance ratio from the other if only one is input. Raise if both contradict."""
+        has_cop = self._input_or("annual_COP", None) is not None
+        has_ratio = self._input_or("total_system_perf_ratio", None) is not None
+        if has_cop and has_ratio:
+            if not are_inverse(_system.annual_COP, _system.total_system_perf_ratio):
+                raise ValueError(
+                    "Error: the inputs 'annual_COP' ({}) and 'total_system_perf_ratio' ({}) do not agree. The ratio is "
+                    "the inverse of the COP, here {:.3f}. Leave one of them blank to calculate it from the other.".format(
+                        _system.annual_COP, _system.total_system_perf_ratio, 1.0 / _system.annual_COP
+                    )
+                )
+        elif has_cop:
+            _system.total_system_perf_ratio = 1.0 / _system.annual_COP
+        elif has_ratio:
+            _system.annual_COP = 1.0 / _system.total_system_perf_ratio
 
     def warn_cooling_without_dehumidification(self, _system):
         # type: (heat_pumps.PhHeatPumpSystem) -> None
