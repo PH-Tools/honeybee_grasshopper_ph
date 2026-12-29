@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import pytest
 from honeybee_energy_ph.boundarycondition import PhAdditionalZone
 from honeybee_ph import foundations, phi, phius
 from honeybee_ph.bldg_segment import BldgSegment
@@ -80,6 +81,24 @@ def test_create_elec_equip_builds_real_equipment(fake_igh) -> None:
     assert len(equip_list) == 1
     assert equip_list[0].display_name == "Dishwasher_1"
     assert equip_list[0].to_dict()["display_name"] == "Dishwasher_1"
+
+
+@pytest.mark.parametrize(
+    "type_, code, warned",
+    [("1", 5, False), ("1", 3, True), ("4", 5, False), ("4", 1, True), ("13", 1, True), ("16", 8, False)],
+)
+def test_a_reference_quantity_that_does_not_fit_the_type_is_used_with_a_warning(fake_igh, type_, code, warned) -> None:
+    (equipment,) = GHCompo_CreateElecEquip(fake_igh, type_, {"reference_quantity": code}).run()
+
+    assert equipment.reference_quantity == code
+    assert ["'ref_quantity' {} does not fit".format(code) in text for text in fake_igh.warnings] == [True] * warned
+
+
+@pytest.mark.parametrize("type_", sorted(GHCompo_CreateElecEquip.equipment_classes, key=str))
+def test_the_default_reference_quantity_has_no_warning(fake_igh, type_) -> None:
+    GHCompo_CreateElecEquip(fake_igh, str(type_ or ""), {}).run()
+
+    assert not [text for text in fake_igh.warnings if "ref_quantity" in text]
 
 
 def test_create_shw_heater_tolerates_new_upstream_attr(fake_igh, monkeypatch) -> None:

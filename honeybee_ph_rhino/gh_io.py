@@ -525,8 +525,9 @@ class ComponentInput:
         _target_unit=None,
         _nickname=None,
         _former_names=(),
+        _meaning=None,
     ):
-        # type: (str, str, int, Component.NoChangeHint, Optional[str], Optional[str], Sequence[str]) -> None
+        # type: (str, str, int, Component.NoChangeHint, Optional[str], Optional[str], Sequence[str], Optional[str]) -> None
         self.name = _name
         self.description = _description
         self.access = _access  # 0='item, 1='list', 2='tree'
@@ -534,6 +535,9 @@ class ComponentInput:
         self.target_unit = _target_unit
         self.nickname = _nickname  # Canvas label; 'name' stays the value-lookup key
         self.former_names = _former_names  # Labels in older versions, so that saved files keep their connections
+        # -- What a value means, if that changes with the type while the name stays: 'wood boiler' for a 'fuel' code.
+        # -- Saved files hold this text. To change it, add the old '<name> (<meaning>)' to the 'former_names'.
+        self.meaning = _meaning
 
     def __str__(self):
         return "{}(name={})".format(
@@ -598,7 +602,14 @@ def handle_inputs(IGH, _input_objects, _input_name, _branch_num=0):
 # -- '1a2b3c4d' is the ID of the node, and '9f8e7d6c' a connection. The record is in the description because Grasshopper
 # -- saves it in the file and copies it with the component. A connection which is not in the record yet belongs to the
 # -- name of the node. That can be a label, because Rhino 8 replaces the names with the canvas labels when it loads a file.
+# --
+# -- Some inputs keep their name while the value means something else: a 'fuel' of 2 is oil or logs. Such an input has a
+# -- 'meaning', and is recorded with it: '9f8e7d6c=fuel (wood boiler)'. The name of the node does not show the meaning, so
+# -- the line before the record does, also when nothing is connected:
+# --
+# --     [input: fuel (wood boiler)]
 
+_CURRENT = re.compile(r"\[input: ([^\]]*)\]")
 _RECORD = re.compile(r"\[connected (\w+): (.*)\]$")
 _UNKNOWN = "?"  # -- In a record: the connection was made for one of several inputs, and it is not known which
 
@@ -610,10 +621,28 @@ def _is_blank_label(_label):
 
 def _get_labels(_input_item):
     # type: (ComponentInput) -> List[str]
-    """Return every label of an input: the one shown now, its name, and the ones it had before."""
+    """Return every label of an input: the one shown now, its name, the ones it had before, and what is recorded now.
+
+    A name without a meaning is one of them: files from before there were meanings have only the name.
+    """
     # -- 'getattr', because the input can come from the 'gh_io' of another package, in an older version.
     shown = getattr(_input_item, "nickname", None) or _input_item.name
-    return [shown, _input_item.name] + list(getattr(_input_item, "former_names", ()))
+    former = list(getattr(_input_item, "former_names", ()))
+    return [shown, _input_item.name, _get_recorded_name(_input_item)] + former
+
+
+def _get_recorded_name(_input_item):
+    # type: (ComponentInput) -> str
+    """Return how a connection to an input is recorded: 'fuel (wood boiler)', or only the name if it has no meaning."""
+    meaning = getattr(_input_item, "meaning", None)
+    return "{} ({})".format(_input_item.name, meaning) if meaning else _input_item.name
+
+
+def _read_current_name(_node):
+    # type: (Any) -> str
+    """Return the recorded name of the input which a node is now."""
+    match = _CURRENT.search(str(_node.Description))
+    return match.group(1) if match else str(_node.Name)
 
 
 def _short_id(_object):
@@ -658,13 +687,13 @@ def _assign_connections(_node, _input_item):
         labels.update(zip(new, left))
 
     # -- In a file from before there were records, the name can be a label which the user edited. Keep the record readable.
-    name = " ".join(str(_node.Name).replace(";", ",").split())
+    name = " ".join(_read_current_name(_node).replace(";", ",").split())
     assigned = []
     for connection in connections:
         label = labels.get(connection, name)
         # -- A connection made while the node was no input ("-") belongs to the first input the node becomes.
         is_this_input = label in input_labels or _is_blank_label(label)
-        assigned.append((connection, _input_item.name if is_this_input else label))
+        assigned.append((connection, _get_recorded_name(_input_item) if is_this_input else label))
     return assigned
 
 
@@ -674,9 +703,10 @@ def _get_name_of_unused_value(_node):
     names = dict(_read_record(_node)[1])
     if not names:
         return None
+    current_name = _read_current_name(_node)
     for connection in _get_connections(_node)[0]:
-        name = names.get(connection, _node.Name)
-        if name != _node.Name:
+        name = names.get(connection, current_name)
+        if name != current_name:
             return name
     return None
 
@@ -714,6 +744,9 @@ def setup_component_inputs(IGH, _input_dict, _start_i=1, _end_i=20):
         input_node.NickName = label
         input_node.Name = input_item.name
         input_node.Description = input_item.description
+        recorded_name = _get_recorded_name(input_item)
+        if recorded_name != input_item.name:
+            input_node.Description += "\n\n[input: {}]".format(recorded_name)
         if connections:
             record = "; ".join("{}={}".format(*pair) for pair in connections)
             input_node.Description += "\n\n[connected {}: {}]".format(_short_id(input_node), record)
@@ -730,8 +763,11 @@ def setup_component_inputs(IGH, _input_dict, _start_i=1, _end_i=20):
                 remedy = "disconnect all the wires and connect again the ones it needs"
             IGH.warning(
                 "The value on '{0}' is not used. It was set for {1}, before the type changed. "
-                "To use it for '{0}', {2}.".format(
-                    label, "another input" if other_name == _UNKNOWN else "'{}'".format(other_name), remedy
+                "To use it for '{2}', {3}.".format(
+                    label,
+                    "another input" if other_name == _UNKNOWN else "'{}'".format(other_name),
+                    label if recorded_name == input_item.name else recorded_name,
+                    remedy,
                 )
             )
 

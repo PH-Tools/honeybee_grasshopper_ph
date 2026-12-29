@@ -45,6 +45,10 @@ def _build_options_string(_input_options):
     return "\n".join(_)
 
 
+# -- '_building_use_type' and '_primary_energy_type' have a '_meaning', because some codes are in both versions and mean
+# -- something else: "1" is "PE (non-renewable)" in PHPP 9 and "Standard" in PHPP 10. The versions share no code for
+# -- '_certification_type' and '_certification_class', so a code of the other version is refused.
+
 inputs_phpp_9 = {
     1: ComponentInput(_name="- " * 20, _description="", _type_hint=Component.NewStrHint()),
     2: ComponentInput(
@@ -65,6 +69,7 @@ inputs_phpp_9 = {
             ]
         ),
         _type_hint=Component.NewStrHint(),
+        _meaning="PHPP 9",
     ),
     4: ComponentInput(
         _name="_ihg_type",
@@ -121,6 +126,7 @@ inputs_phpp_9 = {
             ]
         ),
         _type_hint=Component.NewStrHint(),
+        _meaning="PHPP 9",
     ),
     10: ComponentInput(
         _name="_enerphit_type",
@@ -164,6 +170,7 @@ inputs_phpp_10 = {
             ]
         ),
         _type_hint=Component.NewStrHint(),
+        _meaning="PHPP 10",
     ),
     4: ComponentInput(
         _name="_ihg_type",
@@ -212,6 +219,7 @@ inputs_phpp_10 = {
             ]
         ),
         _type_hint=Component.NewStrHint(),
+        _meaning="PHPP 10",
     ),
     11: ComponentInput(
         _name="_retrofit",
