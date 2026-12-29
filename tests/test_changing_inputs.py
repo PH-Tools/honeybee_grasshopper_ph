@@ -84,8 +84,6 @@ MEANINGS = {
 # -- The other inputs whose help text changes with the type, and why their value can stay in use
 SAME_MEANING = {
     ("Create SHW Heater", "in_conditioned_space"): "Only the words differ",
-    ("Create SHW Heater", "annual_COP"): "Only the words differ",
-    ("Create SHW Heater", "total_system_perf_ratio"): "Only the words differ",
     ("Create Cooling Params", "min_coil_temp"): "Only the words differ",
     ("Create Space Conditioning System", "fuel"): "A fuel of the other boiler type is refused",
     ("Create SHW Piping Method", "pipe_diameter"): "Only the default differs",

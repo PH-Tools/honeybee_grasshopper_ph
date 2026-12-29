@@ -18,6 +18,7 @@ except:
 
 try:
     from honeybee_ph_rhino import gh_io
+    from honeybee_ph_rhino.gh_compo_io._heat_pump_performance import match_cop_and_ratio
     from honeybee_ph_rhino.gh_io import ComponentInput
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph_rhino:\n\t{}".format(e))
@@ -30,6 +31,12 @@ except ImportError as e:
 
 # -- Heater identifiers derive from this namespace and the component's solve key.
 _HEATER_ID_NAMESPACE = UUID("9b3e6a1f-0d74-4c25-8f6b-c1a2d5e7f804")
+
+# -- The heaters with a COP and its inverse, the performance ratio.
+_HEATERS_WITH_RATIO = (
+    hot_water_devices.PhHvacHotWaterHeaterHeatPump_Annual,
+    hot_water_devices.PhHvacHotWaterHeaterHeatPump_Inside,
+)
 
 # -----------------------------------------------------------------------------
 # -- Functions for configuring the GH Component input nodes.
@@ -191,12 +198,15 @@ inputs_heat_pump_annual = {
     ),
     4: ComponentInput(
         _name="annual_COP",
-        _description=r"(float) Annual Coefficient of Performance (COP).",
+        _description=r"(float) Annual Coefficient of Performance (COP). Defined as: energy-out/energy-in. "
+        "If blank, it is the inverse of the 'total_system_perf_ratio'.",
         _type_hint=Component.NewFloatHint(),
     ),
     5: ComponentInput(
         _name="total_system_perf_ratio",
-        _description=r"(float) Total annual system performance ratio of heat generator.",
+        _description=r"(float) Total annual system performance ratio of heat generator. Inverse of the COP. "
+        "Defined as: energy-in/energy-out. If blank, it is calculated from the 'annual_COP'. "
+        "If both are input, they have to agree.",
         _type_hint=Component.NewFloatHint(),
         _former_names=("annual_system_perf_ratio",),
     ),
@@ -262,12 +272,15 @@ inputs_heat_pump_inside = {
     ),
     4: ComponentInput(
         _name="annual_COP",
-        _description=r"(float) Annual Coefficient of Performance (COP). Defined as: energy-out/energy-in.",
+        _description=r"(float) Annual Coefficient of Performance (COP). Defined as: energy-out/energy-in. "
+        "If blank, it is the inverse of the 'total_system_perf_ratio'.",
         _type_hint=Component.NewFloatHint(),
     ),
     5: ComponentInput(
         _name="total_system_perf_ratio",
-        _description=r"(float) Total annual system performance ratio of heat generator. Inverse of the COP. Defined as: energy-in/energy-out",
+        _description=r"(float) Total annual system performance ratio of heat generator. Inverse of the COP. "
+        "Defined as: energy-in/energy-out. If blank, it is calculated from the 'annual_COP'. "
+        "If both are input, they have to agree.",
         _type_hint=Component.NewFloatHint(),
         _former_names=("annual_system_perf_ratio",),
     ),
@@ -383,5 +396,10 @@ class GHCompo_CreateSHWHeater(object):
             input_val = self.input_dict.get(attr_name, None)
             if input_val is not None and input_val != "":
                 setattr(heater_, attr_name, input_val)
+
+        if isinstance(heater_, _HEATERS_WITH_RATIO):
+            heater_.annual_COP, heater_.total_system_perf_ratio = match_cop_and_ratio(
+                heater_.annual_COP, heater_.total_system_perf_ratio
+            )
 
         return heater_
