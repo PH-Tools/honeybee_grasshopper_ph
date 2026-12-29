@@ -180,6 +180,30 @@ class IntegerPositiveValueOrZero(Validated):
         return new_value
 
 
+class Selection(Validated):
+    """The number of one of the 'options' (["1-On-Site", "2-Off-Site"]), given as '1', '1.0' or '1-On-Site'.
+
+    Any other input is refused. A missing or blank input gives the 'default'.
+    """
+
+    def validate(self, name, new_value, old_value):
+        # -- Grasshopper passes a null item on as the text 'None'. 0 is not blank: it is not an option.
+        if new_value is None or str(new_value).strip().lower() in ("", "none"):
+            return self.default
+
+        number_text = str(new_value).split("-")[0].strip()
+        for option in self.options:
+            number = int(option.split("-")[0])
+            if number_text in (str(number), str(float(number))):
+                return number
+
+        raise ValueError(
+            "Error: input '{}' for '{}' is not supported. Please input one of:\n{}".format(
+                new_value, name, "\n".join(self.options)
+            )
+        )
+
+
 class Float(Validated):
     """A Floating Point value of any value (positive or negative)"""
 
