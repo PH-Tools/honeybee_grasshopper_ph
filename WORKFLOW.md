@@ -90,7 +90,7 @@ The `RELEASE_VERSION` string in `_component_info_.py` is updated automatically.
 
 1. Edit worker classes in `honeybee_ph_rhino/gh_compo_io/`
 2. If needed, edit GHPython components in Grasshopper
-3. Run the `__HBPH__Util_Update_GHCompos.py` script from Grasshopper to export
+3. Run the maintainer's `__HBPH__Util_Update_GHCompos` component in Grasshopper to export
    `.ghuser` and `.py` files to the repo
 4. Push to `main`
 5. Tests run, but **no version bump or release happens** (that's the orchestrator's job)

@@ -52,13 +52,14 @@ Model and export logic is tested upstream, in `honeybee_ph` and `PHX`.
 ### `.ghuser` files are regenerated, not edited
 
 The files in `user_objects/` are binary Grasshopper artifacts. They are rebuilt *inside*
-Grasshopper by running `src/__HBPH__Util_Update_GHCompos.py` on the canvas, and the
+Grasshopper by running the maintainer's export util on the canvas, and the
 regenerated `src/*.py` and `user_objects/*.ghuser` are committed together.
 
 **Most contributors cannot do this step, and that is completely fine** — it needs Rhino and
 a working canvas. Open the pull request with the source change and say in the description
-that the `.ghuser` regeneration is outstanding. A maintainer will run it. Please do not
-hand-edit a `.ghuser`.
+that the `.ghuser` regeneration is outstanding. A maintainer will run it. Until then
+`tests/test_component_export.py` fails in CI if you changed or added a file in `src/`. That
+is expected. Please do not hand-edit a `.ghuser`.
 
 Two things that do *not* need regeneration:
 

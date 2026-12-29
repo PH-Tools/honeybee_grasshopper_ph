@@ -244,7 +244,7 @@ versions live in the live Rhino UserObjects folder (108 HBPH components):
 ~/Library/Application Support/McNeel/Rhinoceros/8.0/Plug-ins/Grasshopper (b45a29b1-…)/UserObjects/honeybee_grasshopper_ph/
 ```
 
-`src/__HBPH__Util_Update_GHCompos.py` is run *inside* Grasshopper to collect them: it
+The maintainer's export util is run *inside* Grasshopper to collect them: it
 instantiates every live component onto the canvas, copies the `.ghuser` files into the repo,
 and writes each component's `obj.Code` to `src/*.py`. That `src/` mirror is the readable
 source of truth for front-end code — 96 files, and the reason a plain `.py` grep was
@@ -370,7 +370,7 @@ They serve different destinations (hourly E+ sim vs static WUFI/PHPP export) and
 
 Where a change genuinely requires Grasshopper (component removal, IO changes, docstring
 edits), the edits are **written up here and handed to Ed to apply manually in Grasshopper**,
-then collected via `src/__HBPH__Util_Update_GHCompos.py`. Claude does not author `.ghuser`
+then collected via the maintainer's export util. Claude does not author `.ghuser`
 files. For this refactor the only such item is the component retirement above; the
 `set_dwelling` / `set_res_program` changes are backend-only and need no GH work.
 
