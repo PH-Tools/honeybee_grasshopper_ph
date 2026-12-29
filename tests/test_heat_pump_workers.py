@@ -143,6 +143,44 @@ def test_a_blank_performance_input_takes_the_default_and_text_becomes_a_number(f
     assert _heat_pump(fake_igh, annual_COP="3.2").annual_COP == 3.2
 
 
+@pytest.mark.parametrize(
+    "inputs, stored",
+    [
+        ({}, (2.5, 0.4)),
+        ({"annual_COP": "4"}, (4.0, 0.25)),
+        ({"total_system_perf_ratio": "0.25", "annual_COP": ""}, (4.0, 0.25)),
+        # -- Both typed: kept as typed if one is the rounded inverse of the other
+        ({"annual_COP": 3, "total_system_perf_ratio": 0.33}, (3.0, 0.33)),
+        ({"annual_COP": 8, "total_system_perf_ratio": 0.13}, (8.0, 0.13)),
+        ({"annual_COP": 1.1, "total_system_perf_ratio": 0.8889}, (1.1, 0.8889)),
+    ],
+)
+def test_the_annual_cop_and_the_performance_ratio_are_the_inverse_of_each_other(fake_igh, inputs, stored):
+    heat_pump = _heat_pump(fake_igh, 5, **inputs)
+
+    assert (heat_pump.annual_COP, heat_pump.total_system_perf_ratio) == stored
+
+
+@pytest.mark.parametrize("cop, ratio", [(4, 0.4), ("4", "0.24"), (2.5, 2.5)])
+def test_a_cop_and_a_performance_ratio_that_contradict_are_refused(fake_igh, cop, ratio):
+    with pytest.raises(ValueError, match="'annual_COP'.*'total_system_perf_ratio'.*do not agree"):
+        _heat_pump(fake_igh, 5, annual_COP=cop, total_system_perf_ratio=ratio)
+
+
+def test_one_monthly_point_is_used_for_both(fake_igh):
+    heat_pump = _heat_pump(fake_igh, 6, monthly_COPS=[2.8], monthly_temps=["0 C"])
+
+    assert (heat_pump.monthly_COPS, heat_pump.monthly_temps) == ([2.8, 2.8], [0, 0])
+
+
+@pytest.mark.parametrize(
+    "name, values", [("monthly_COPS", [2.1, 3.2, 4.3]), ("monthly_temps", ["17 F", "35 F", "47 F"])]
+)
+def test_a_third_monthly_point_is_refused(fake_igh, name, values):
+    with pytest.raises(ValueError, match=f"'{name}' takes one or two values. Got: 3"):
+        _heat_pump(fake_igh, 6, **{name: values})
+
+
 @pytest.mark.parametrize("mode", list(COOLING_TYPES))
 def test_a_cooling_cop_is_a_number_above_zero_or_the_default(fake_igh, mode):
     assert _cooling(fake_igh, mode).annual_COP == _cooling(fake_igh, mode, annual_COP="").annual_COP == 2.0
