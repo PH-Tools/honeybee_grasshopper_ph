@@ -162,6 +162,9 @@ def test_non_residential_names_the_rooms_with_a_missing_load_and_counts_it_as_0(
     assert fake_igh.errors == []
     assert office_mel > 0 and office_lighting > 0
     assert result[3:] == (pytest.approx(2 * office_mel), pytest.approx(2 * office_lighting), rooms)
+    # -- The shaft adds 0 to the totals, but still has its rows for the calculator
+    assert [row.split(",")[3] for row in result[1]] == ["-Attic", "-Lobby", "-Office", "-Shaft"]
+    assert [float(value) for value in result[2][-1].split(",")] == [0, 365, 0, 0, 0, 0]
 
 
 def test_non_residential_names_a_room_without_spaces_and_loads_only_in_the_spaces_message(fake_igh):
