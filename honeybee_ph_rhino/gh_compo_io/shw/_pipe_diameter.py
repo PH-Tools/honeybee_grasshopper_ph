@@ -42,16 +42,27 @@ TOLERANCE_MM = 0.06
 SMALLEST_WITHOUT_UNITS = 9.5
 
 
-def nearest_listed_size(_diameter_mm):
-    # type: (float) -> Tuple[str, float]
-    """Return the label and the diameter (mm) of the nearest listed size. This is the one which PHX exports."""
-    label, inches = min(LISTED_SIZES, key=lambda size: abs(size[1] - _diameter_mm / MM_PER_INCH))
-    return label, inches * MM_PER_INCH
+def nearest_listed_sizes(_diameter_mm):
+    # type: (float) -> List[Tuple[str, float]]
+    """Return the label and the diameter (mm) of the nearest listed size, or of two when it is halfway between them.
+
+    Halfway (ie: 7/8 in), the WUFI-Passive and METr exports can get different sizes, because PHX rounds
+    the inches for only one of them.
+    """
+    sizes = [(label, inches * MM_PER_INCH) for label, inches in LISTED_SIZES]
+    nearest = min(abs(listed_mm - _diameter_mm) for _, listed_mm in sizes)
+    return [size for size in sizes if abs(size[1] - _diameter_mm) - nearest < 0.001]
 
 
 def _is_small_number_without_units(_value):
     # type: (Any) -> bool
-    number, units = parser.parse_input(str(_value))
+    text = str(_value)
+    try:
+        return float(text) < SMALLEST_WITHOUT_UNITS  # -- Before the parser, which reads '1e-05' as '1' and 'E-05'
+    except ValueError:
+        pass
+
+    number, units = parser.parse_input(text)
     try:
         return not units and float(number) < SMALLEST_WITHOUT_UNITS
     except ValueError:
@@ -62,7 +73,7 @@ def pipe_diameters_mm(_values):
     # type: (List[Any]) -> List[Optional[float]]
     """Convert a component's pipe diameters to millimeters. A number without units is in millimeters.
 
-    Raise a ValueError which names every small number without units.
+    Raise a ValueError which names every small number without units, or if a diameter is not more than 0.
     """
     refused = []  # type: List[str]
     for value in _values:
@@ -76,7 +87,11 @@ def pipe_diameters_mm(_values):
         )
 
     validator = ghio_validators.UnitMM("pipe_diameter")
-    return [validator.validate("pipe_diameter", value, None) for value in _values]
+    diameters_mm = [validator.validate("pipe_diameter", value, None) for value in _values]
+    for value, diameter_mm in zip(_values, diameters_mm):
+        if diameter_mm is not None and diameter_mm <= 0:
+            raise ValueError("Error: a pipe diameter must be more than 0. Got: {}".format(value))
+    return diameters_mm
 
 
 def check_pipe_diameters(_IGH, _values, _exports_listed_size=True):
@@ -100,15 +115,15 @@ def check_pipe_diameters(_IGH, _values, _exports_listed_size=True):
     for diameter_mm in diameters_mm:
         if diameter_mm is None:
             continue
-        label, listed_mm = nearest_listed_size(diameter_mm)
-        if abs(listed_mm - diameter_mm) <= TOLERANCE_MM:
+        nearest = nearest_listed_sizes(diameter_mm)
+        if abs(nearest[0][1] - diameter_mm) <= TOLERANCE_MM:
             continue
         message = "A pipe diameter of {:g} mm is not on the 'HBPH - SHW Pipe Diameter' list. ".format(diameter_mm)
         if _exports_listed_size:
-            message += "The model keeps it, but WUFI-Passive and METr will get the nearest size: {} ({:g} mm)."
+            message += "The model keeps it, but WUFI-Passive and METr will get the nearest size: {}."
         else:
-            message += "The model keeps it. The nearest size on the list is {} ({:g} mm)."
-        message = message.format(label, listed_mm)
+            message += "The model keeps it. The nearest size on the list is {}."
+        message = message.format(" or ".join("{} ({:g} mm)".format(*size) for size in nearest))
         if message not in warnings:
             warnings.append(message)
 
