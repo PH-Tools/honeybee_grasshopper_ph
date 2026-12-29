@@ -23,6 +23,7 @@ except ImportError as e:
 try:
     from honeybee_ph_rhino import gh_io
     from honeybee_ph_rhino.gh_compo_io import ghio_validators
+    from honeybee_ph_rhino.gh_compo_io.shw._pipe_diameter import check_pipe_diameters, pipe_diameters_mm
     from honeybee_ph_rhino.gh_io import ComponentInput
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph_rhino:\n\t{}".format(e))
@@ -117,11 +118,6 @@ valid_methods = [
     "4-Hot water piping calculator (floor method)",
 ]
 
-# -- The nominal sizes in WUFI-Passive and METr go from 3/8 in (9.525 mm) to 2 in (50.8 mm). A smaller number
-# -- without units is inches, or one of the size numbers (1-8) which the 'HBPH - SHW Pipe Diameter' list gives.
-_SMALLEST_DIAMETER_MM = 9.5
-_LARGEST_DIAMETER_MM = 50.9
-
 
 def _is_blank(_value):
     # type: (Any) -> bool
@@ -174,19 +170,15 @@ class GHCompo_CreateSHWPipingMethod(object):
     def _set_individual_pipes(self, _method):
         # type: (hwpm.PhHwPipingMethodIndividualPipes) -> None
         _method.length_m = ghio_validators.UnitM("length").validate("length", self._get("length"), None)
-        _method.pipe_diameter_mm = self._pipe_diameter_mm()
+        # -- Any size is allowed: WUFI-Passive and METr take this diameter as a number, not as a listed size
+        (_method.pipe_diameter_mm,) = pipe_diameters_mm([self._get("pipe_diameter")])
 
     def _set_simplified_calculator(self, _method):
         # type: (hwpm.PhHwPipingMethodSimplifiedCalculator) -> None
         if self._get("pipe_material") is not None:
             _method.pipe_material.value = self._selection("pipe_material")
         if self._get("pipe_diameter") is not None:
-            _method.pipe_diameter_mm = self._pipe_diameter_mm()
-            if not _SMALLEST_DIAMETER_MM <= _method.pipe_diameter_mm <= _LARGEST_DIAMETER_MM:
-                self.IGH.warning(
-                    "The 'pipe_diameter' of {} is outside the sizes in WUFI-Passive and METr (3/8 in to 2 in). "
-                    "It will be exported as the nearest one.".format(self._get("pipe_diameter"))
-                )
+            (_method.pipe_diameter_mm,) = check_pipe_diameters(self.IGH, [self._get("pipe_diameter")])
         if self._get("num_bathrooms") is not None:
             _method.num_bathrooms = self._get("num_bathrooms")
 
@@ -218,21 +210,6 @@ class GHCompo_CreateSHWPipingMethod(object):
             )
         if self._get("units_or_floors") is not None:
             _method.units_or_floors.value = self._selection("units_or_floors")
-
-    def _pipe_diameter_mm(self):
-        # type: () -> Optional[float]
-        value = self._get("pipe_diameter")
-        try:
-            is_too_small = value is not None and float(value) < _SMALLEST_DIAMETER_MM
-        except ValueError:
-            is_too_small = False  # -- The input has units
-
-        if is_too_small:
-            raise ValueError(
-                "Error: a 'pipe_diameter' of {} mm is too small. Input the size with its units, ie: '0.5 in'. "
-                "Note that the 'HBPH - SHW Pipe Diameter' list gives a size number, not a diameter.".format(value)
-            )
-        return ghio_validators.UnitMM("pipe_diameter").validate("pipe_diameter", value, None)
 
     def _selection(self, _name):
         # type: (str) -> Any

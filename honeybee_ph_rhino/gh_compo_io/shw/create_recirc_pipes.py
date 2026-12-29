@@ -31,6 +31,7 @@ except ImportError as e:
 try:
     from honeybee_ph_rhino import gh_io
     from honeybee_ph_rhino.gh_compo_io import ghio_validators
+    from honeybee_ph_rhino.gh_compo_io.shw._pipe_diameter import check_pipe_diameters
     from honeybee_ph_rhino.gh_compo_io.shw._pipe_identifiers import name_pipe_element
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph_rhino:\n\t{}".format(e))
@@ -44,7 +45,6 @@ class _RecircPipeBuilder(object):
     """
 
     display_name = ghio_validators.HBName("display_name", default="_unnamed_recirc_pipe_")
-    diameter_mm = ghio_validators.UnitMM("diameter_mm", default="25.4 MM")
     insul_thickness_mm = ghio_validators.UnitMM("insul_thickness_mm", default="25.4 MM")
     insul_conductivity = ghio_validators.UnitW_MK("insul_conductivity", default=0.04)
     daily_period = ghio_validators.FloatMax24("daily_period", default=24)
@@ -55,7 +55,7 @@ class _RecircPipeBuilder(object):
         IGH,
         _geometry,
         _name="_unnamed_",
-        _diameter_mm="025.4 MM",
+        _diameter_mm=25.4,
         _insul_thickness_mm="25.4 MM",
         _insul_conductivity="0.04 W/MK",
         _insul_reflective=True,
@@ -63,7 +63,7 @@ class _RecircPipeBuilder(object):
         _daily_period=24.0,
         _water_temp_c="60.0 DEG-C",
     ):
-        # type: (gh_io.IGH, Union[Polyline3D, LineSegment3D], str, str, str, str, bool, int, float, str) -> None
+        # type: (gh_io.IGH, Union[Polyline3D, LineSegment3D], str, float, str, str, bool, int, float, str) -> None
         self.IGH = IGH
         self.geometry = _geometry
         self.display_name = _name
@@ -155,6 +155,12 @@ class GHCompo_CreateSHWRecircPipes(object):
 
     def collection_input_data(self):
         # type: () -> List[Dict[str, Any]]
+        # -- WUFI-Passive and METr do not get the size of a recirculation pipe, only its heat loss coefficient
+        diameters_mm = check_pipe_diameters(
+            self.IGH,
+            [clean_get(self.diameter_mm, i, "25.4 MM") for i in range(len(self.geometry))],
+            _exports_listed_size=False,
+        )
         input_data = []
         for i in range(len(self.geometry)):
             input_data.append(
@@ -162,7 +168,7 @@ class GHCompo_CreateSHWRecircPipes(object):
                     "IGH": self.IGH,
                     "_geometry": clean_get(self.geometry, i),
                     "_name": clean_get(self.name, i, "_unnamed_") or "_unnamed_",
-                    "_diameter_mm": clean_get(self.diameter_mm, i, "25.4 MM"),
+                    "_diameter_mm": diameters_mm[i],
                     "_insul_thickness_mm": clean_get(self.insul_thickness_mm, i, "25.4 MM"),
                     "_insul_conductivity": clean_get(self.insul_conductivity, i, "0.04 W/MK"),
                     "_insul_reflective": clean_get(self.insul_reflective, i, True),
