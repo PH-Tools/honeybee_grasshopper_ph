@@ -43,6 +43,8 @@ The util is a maintainer's tool with paths to the maintainer's computer, so it i
 
 A component whose input groups are built at runtime (`gh_io.setup_component_inputs`) only needs a rebuilt `.ghuser` when a group's largest index exceeds the saved node count; renamed or retyped inputs need no rebuild. In those groups `ComponentInput.name` is the key that looks up the value, and the optional `_nickname` is the label shown on the canvas.
 
+When the type changes, a wire stays on its node while the node becomes another input. The value is then not used, and the component shows a warning until the user connects it again (#169). `gh_io` records the input of each connection at the end of the node's description, so saved files and copies keep it. The record holds the `name`, and files from v2.1.1 and earlier hold only the canvas label. So when you rename an input, add the old name to `_former_names`, and the old label too if it was different. Without them the wire stays, but its value is not used and the warning shows. Create PH Equipment takes these functions from `ph_gh_component_io`, the other components from `honeybee_ph_rhino` (#55): change both copies. `tests/test_changing_inputs.py` runs each component on the copy its script imports.
+
 The round-trip:
 
 ```
