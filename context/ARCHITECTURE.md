@@ -37,9 +37,9 @@ Domain subpackages under `gh_compo_io/` group related workers:
 
 ## `.ghuser` files and the export step
 
-`honeybee_grasshopper_ph/user_objects/*.ghuser` are the compiled binaries users install; `src/*.py` is a human-readable scrape of the code embedded in those components, overwritten on every export, so editing it changes nothing in Grasshopper. **You cannot edit `.ghuser` from here** — they are regenerated *inside Grasshopper* by running `src/__HBPH__Util_Update_GHCompos.py`. The util does not export what is on the canvas: it instantiates every `.ghuser` from the **installed** `UserObjects/honeybee_grasshopper_ph/` folder, copies those files into `user_objects/`, and writes each component's embedded code to `src/*.py`. A changed component must first be saved over its installed `.ghuser` (File → Create User Object, same Name, Category `HB-PH`, and SubCategory as the existing file).
+`honeybee_grasshopper_ph/user_objects/*.ghuser` are the compiled binaries users install; `src/*.py` is a human-readable scrape of the code embedded in those components, overwritten on every export, so editing it changes nothing in Grasshopper. **You cannot edit `.ghuser` from here** — they are regenerated *inside Grasshopper* by running the export util, `__HBPH__Util_Update_GHCompos`. The util does not export what is on the canvas: it instantiates every `.ghuser` from the **installed** `UserObjects/honeybee_grasshopper_ph/` folder, copies those files into `user_objects/`, and writes each component's embedded code to `src/*.py`. A changed component must first be saved over its installed `.ghuser` (File → Create User Object, same Name, Category `HB-PH`, and SubCategory as the existing file).
 
-Two versions of the util exist. Run the maintainer's own copy, at the **top level** of the Grasshopper `UserObjects` folder on the maintainer's computer (dated February 2025, input `_run`). It is not in this repo or the installer, and it also exports Honeybee-PH+ and HB-REVIVE to their repos. The one in this repo's `user_objects/` (dated January 2024, input `_runIt`) strips `\n` and `\r` from the scraped `src/*.py`. If an export changes `src/` files you did not touch, the wrong util ran: run the maintainer's copy ([#167](https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/167)).
+The util is a maintainer's tool with paths to the maintainer's computer, so it is not in this repo or the installer. It sits at the **top level** of the Grasshopper `UserObjects` folder there, and it also exports Honeybee-PH+ and HB-REVIVE to their repos. `tests/test_component_export.py` reads the script inside each `.ghuser` and fails if `src/*.py` does not match it, or if the util is released again.
 
 A component whose input groups are built at runtime (`gh_io.setup_component_inputs`) only needs a rebuilt `.ghuser` when a group's largest index exceeds the saved node count; renamed or retyped inputs need no rebuild. In those groups `ComponentInput.name` is the key that looks up the value, and the optional `_nickname` is the label shown on the canvas.
 
@@ -47,7 +47,7 @@ The round-trip:
 
 ```
 edit worker in gh_compo_io/  →  (if the node count must grow) add nodes on the canvas
-  →  Create User Object over the installed .ghuser  →  run the update util
+  →  Create User Object over the installed .ghuser  →  run the export util
   →  commit regenerated src/*.py + user_objects/*.ghuser
 ```
 
