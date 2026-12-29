@@ -116,6 +116,7 @@ valid_methods = [
 # -- The smallest nominal size in WUFI-Passive and METr is 3/8 in (9.5 mm). A smaller number without units is
 # -- inches, or one of the size numbers (1-8) which the 'HBPH - SHW Pipe Diameter' list gives.
 _SMALLEST_DIAMETER_MM = 9.0
+_LARGEST_DIAMETER_MM = 50.8  # -- The largest nominal size in WUFI-Passive and METr is 2 in
 
 
 def _is_blank(_value):
@@ -177,6 +178,11 @@ class GHCompo_CreateSHWPipingMethod(object):
             _method.pipe_material.value = self._selection("pipe_material")
         if self._get("pipe_diameter") is not None:
             _method.pipe_diameter_mm = self._pipe_diameter_mm()
+            if _method.pipe_diameter_mm > _LARGEST_DIAMETER_MM + 0.1:
+                self.IGH.warning(
+                    "The 'pipe_diameter' of {} is larger than 2 in, the largest size in WUFI-Passive and METr. "
+                    "It will be exported as 2 in.".format(self._get("pipe_diameter"))
+                )
         if self._get("num_bathrooms") is not None:
             _method.num_bathrooms = self._get("num_bathrooms")
 
@@ -199,9 +205,12 @@ class GHCompo_CreateSHWPipingMethod(object):
                 "Set it to 3-USER_DEFINED to use the value.".format(user_value, _method.fixture_effectiveness.value)
             )
 
-        if self._get("all_pipes_insulated") is not None:
+        insulated = self._get("all_pipes_insulated")
+        if insulated is not None:
+            if isinstance(insulated, (int, float)) and insulated not in (0, 1):
+                raise ValueError("Error: 'all_pipes_insulated' must be True or False. Got: {}".format(insulated))
             _method.all_pipes_insulated = ghio_validators.Boolean("all_pipes_insulated").validate(
-                "all_pipes_insulated", self._get("all_pipes_insulated"), None
+                "all_pipes_insulated", insulated, None
             )
         if self._get("units_or_floors") is not None:
             _method.units_or_floors.value = self._selection("units_or_floors")

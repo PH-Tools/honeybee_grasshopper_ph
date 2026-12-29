@@ -194,6 +194,23 @@ def test_a_diameter_that_is_not_in_mm_is_refused(fake_igh, diameter):
         _method(fake_igh, "2", pipe_diameter=diameter)
 
 
+@pytest.mark.parametrize("diameter, warnings", [("2 in", 0), ("3 in", 1)])
+def test_a_diameter_over_the_largest_wufi_size_warns(fake_igh, diameter, warnings):
+    _method(fake_igh, "2", pipe_diameter=diameter)
+
+    assert len(fake_igh.warnings) == warnings
+
+
+@pytest.mark.parametrize("value, expected", [(0.0, False), (1.0, True), ("False", False), (True, True)])
+def test_all_pipes_insulated_takes_every_form_of_a_boolean(fake_igh, value, expected):
+    assert _method(fake_igh, "3", all_pipes_insulated=value).all_pipes_insulated is expected
+
+
+def test_a_number_for_all_pipes_insulated_is_refused(fake_igh):
+    with pytest.raises(ValueError, match="must be True or False"):
+        _method(fake_igh, "3", all_pipes_insulated=2.0)
+
+
 def test_user_defined_effectiveness_needs_its_value(fake_igh):
     with pytest.raises(ValueError, match="Set the 'fixture_effectiveness_value'"):
         _method(fake_igh, "3", fixture_effectiveness="3")
