@@ -128,7 +128,7 @@ def test_a_bare_array_size_is_kept_and_an_area_is_flagged(fake_igh):
     assert _pv(fake_igh, size=6.5).array_size == 6.5
     assert fake_igh.warnings == [] and "capacity (kW), not its area" in fake_igh.remarks[0]
 
-    assert _pv(fake_igh, size="40 m2").array_size == 40
+    assert _pv(fake_igh, size="50 ft2").array_size == pytest.approx(4.645, abs=0.001)  # -- m2
     assert len(fake_igh.warnings) == 1 and "capacity (kW), not its area" in fake_igh.warnings[0]
 
 
@@ -136,6 +136,11 @@ def test_a_bare_array_size_is_kept_and_an_area_is_flagged(fake_igh):
 def test_an_array_size_in_a_unit_of_power_is_stored_in_kw(fake_igh, size, kw):
     assert _pv(fake_igh, size=size).array_size == pytest.approx(kw)
     assert fake_igh.warnings == []
+
+
+def test_an_array_size_in_an_unknown_unit_is_refused(fake_igh):
+    with pytest.raises(Exception, match="I do not understand the unit: 'KWP'"):
+        _pv(fake_igh, size="10 kWp")
 
 
 def test_a_saved_positional_call_still_runs(fake_igh):
