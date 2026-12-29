@@ -14,14 +14,13 @@ from honeybee.model import Model
 from honeybee.room import Room
 from ladybug_geometry.geometry3d.line import LineSegment3D
 from ladybug_geometry.geometry3d.pointvector import Point3D
-from ph_units.converter import convert
 from PHX.from_HBJSON.create_project import convert_hb_model_to_PhxProject
 from PHX.from_HBJSON.read_HBJSON_file import convert_hbjson_dict_to_hb_model
 from PHX.model.enums.hvac import PhxHotWaterPipingInchDiameterType
 from PHX.to_METr_JSON.metr_builder import generate_metr_json_dict
 from PHX.to_WUFI_XML.xml_builder import generate_WUFI_XML_from_object
 
-from honeybee_ph_rhino.gh_compo_io.shw._pipe_diameter import LISTED_SIZES, MM_PER_INCH, nearest_listed_sizes
+from honeybee_ph_rhino.gh_compo_io.shw._pipe_diameter import LISTED_SIZES, MM_PER_INCH, nearest_listed_size
 from honeybee_ph_rhino.gh_compo_io.shw.apply_shw import GHCompo_ApplySHWSys
 from honeybee_ph_rhino.gh_compo_io.shw.create_pipe_branches import GHCompo_CreateSHWBranchPipes
 from honeybee_ph_rhino.gh_compo_io.shw.create_pipe_fixtures import GHCompo_CreateSHWFixturePipes
@@ -69,16 +68,33 @@ def test_the_listed_sizes_are_the_phx_sizes():
     assert [inches for _, inches in LISTED_SIZES] == [size.name_as_float for size in PhxHotWaterPipingInchDiameterType]
 
 
-MIDPOINTS_MM = [inches * MM_PER_INCH for inches in (0.4375, 0.5625, 0.6875, 0.875, 1.125, 1.375, 1.75)]
+# -- Halfway between two listed sizes: (inches, the smaller size)
+MIDPOINTS = [
+    (0.4375, "3/8 in (9.525 mm)"),
+    (0.5625, "1/2 in (12.7 mm)"),
+    (0.6875, "5/8 in (15.875 mm)"),
+    (0.875, "3/4 in (19.05 mm)"),
+    (1.125, "1 in (25.4 mm)"),
+    (1.375, "1-1/4 in (31.75 mm)"),
+    (1.75, "1-1/2 in (38.1 mm)"),
+]
+MIDPOINTS_MM = [inches * MM_PER_INCH for inches, _ in MIDPOINTS]
 
 
-@pytest.mark.parametrize("diameter_mm", [6.35, 11.0, 14.2, 14.4, 16.0, 20.0, 28.0, 44.4, 44.5, 76.2] + MIDPOINTS_MM)
-def test_the_nearest_sizes_are_the_ones_phx_exports(diameter_mm):
-    nearest_mm = [listed_mm for _, listed_mm in nearest_listed_sizes(diameter_mm)]
+# -- 2.85755 cm in mm. At the end of the halfway tolerance, where a comparison in mm gives another size than PHX
+CUTOFF_MM = 28.575499999999998
 
-    assert len(nearest_mm) == (2 if diameter_mm in MIDPOINTS_MM else 1)
-    for inches in (diameter_mm / MM_PER_INCH, convert(diameter_mm, "MM", "IN")):  # -- As for METr, and as for WUFI
-        assert PhxHotWaterPipingInchDiameterType.nearest_key(inches).name_as_float * MM_PER_INCH in nearest_mm
+
+@pytest.mark.parametrize(
+    "diameter_mm",
+    [6.35, 11.0, 14.2, 14.4, 16.0, 20.0, 22.215, 22.235, 28.0, CUTOFF_MM, 44.4, 44.5, 76.2] + MIDPOINTS_MM,
+)
+def test_the_nearest_size_is_the_one_phx_exports(diameter_mm):
+    _, nearest_mm = nearest_listed_size(diameter_mm)
+
+    # -- Both the WUFI-Passive and the METr export use 'nearest_key_from_mm'. PHX before 2.1.71 does not have it.
+    phx_size = PhxHotWaterPipingInchDiameterType.nearest_key_from_mm(diameter_mm)
+    assert nearest_mm == phx_size.name_as_float * MM_PER_INCH
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -134,10 +150,13 @@ def test_a_diameter_that_is_not_more_than_0_is_refused(fake_igh, create, diamete
         create(fake_igh, [diameter])
 
 
-def test_a_size_halfway_names_both_listed_sizes(fake_igh):
-    _fixtures(fake_igh, ["0.875 in"])
+@pytest.mark.parametrize("inches, smaller_size", MIDPOINTS)
+@pytest.mark.parametrize("units", ["in", "mm"])
+def test_a_size_halfway_names_only_the_smaller_listed_size(fake_igh, units, inches, smaller_size):
+    _fixtures(fake_igh, ["{} {}".format(inches if units == "in" else inches * MM_PER_INCH, units)])
 
-    assert "3/4 in (19.05 mm) or 1 in (25.4 mm)" in fake_igh.warnings[0]
+    (warning,) = fake_igh.warnings
+    assert warning.endswith("WUFI-Passive and METr will get the nearest size: {}.".format(smaller_size))
 
 
 def test_the_error_names_each_small_number_once(fake_igh):
