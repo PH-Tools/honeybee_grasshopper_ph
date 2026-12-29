@@ -194,8 +194,8 @@ def test_a_diameter_that_is_not_in_mm_is_refused(fake_igh, diameter):
         _method(fake_igh, "2", pipe_diameter=diameter)
 
 
-@pytest.mark.parametrize("diameter, warnings", [("2 in", 0), ("3 in", 1)])
-def test_a_diameter_over_the_largest_wufi_size_warns(fake_igh, diameter, warnings):
+@pytest.mark.parametrize("diameter, warnings", [("0.25 in", 1), ("0.375 in", 0), ("2 in", 0), ("3 in", 1)])
+def test_a_diameter_outside_the_wufi_sizes_warns(fake_igh, diameter, warnings):
     _method(fake_igh, "2", pipe_diameter=diameter)
 
     assert len(fake_igh.warnings) == warnings

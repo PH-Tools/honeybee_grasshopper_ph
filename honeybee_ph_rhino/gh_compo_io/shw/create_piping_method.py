@@ -113,10 +113,10 @@ valid_methods = [
     "4-Hot water piping calculator (floor method)",
 ]
 
-# -- The smallest nominal size in WUFI-Passive and METr is 3/8 in (9.5 mm). A smaller number without units is
-# -- inches, or one of the size numbers (1-8) which the 'HBPH - SHW Pipe Diameter' list gives.
-_SMALLEST_DIAMETER_MM = 9.0
-_LARGEST_DIAMETER_MM = 50.8  # -- The largest nominal size in WUFI-Passive and METr is 2 in
+# -- The nominal sizes in WUFI-Passive and METr go from 3/8 in (9.525 mm) to 2 in (50.8 mm). A smaller number
+# -- without units is inches, or one of the size numbers (1-8) which the 'HBPH - SHW Pipe Diameter' list gives.
+_SMALLEST_DIAMETER_MM = 9.5
+_LARGEST_DIAMETER_MM = 50.9
 
 
 def _is_blank(_value):
@@ -178,10 +178,10 @@ class GHCompo_CreateSHWPipingMethod(object):
             _method.pipe_material.value = self._selection("pipe_material")
         if self._get("pipe_diameter") is not None:
             _method.pipe_diameter_mm = self._pipe_diameter_mm()
-            if _method.pipe_diameter_mm > _LARGEST_DIAMETER_MM + 0.1:
+            if not _SMALLEST_DIAMETER_MM <= _method.pipe_diameter_mm <= _LARGEST_DIAMETER_MM:
                 self.IGH.warning(
-                    "The 'pipe_diameter' of {} is larger than 2 in, the largest size in WUFI-Passive and METr. "
-                    "It will be exported as 2 in.".format(self._get("pipe_diameter"))
+                    "The 'pipe_diameter' of {} is outside the sizes in WUFI-Passive and METr (3/8 in to 2 in). "
+                    "It will be exported as the nearest one.".format(self._get("pipe_diameter"))
                 )
         if self._get("num_bathrooms") is not None:
             _method.num_bathrooms = self._get("num_bathrooms")
