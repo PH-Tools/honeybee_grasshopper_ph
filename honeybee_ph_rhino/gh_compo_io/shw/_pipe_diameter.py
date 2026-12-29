@@ -37,21 +37,24 @@ MM_PER_INCH = 25.4
 # -- A listed size which is rounded to 0.1 mm is still that size (ie: 15.9 mm for 5/8 in)
 TOLERANCE_MM = 0.06
 
+# -- As 'PIPE_SIZE_TIE_TOLERANCE_INCH' in PHX
+HALFWAY_TOLERANCE_MM = 0.001
+
 # -- A smaller number without units is not millimeters. It is inches, meters, or one of the size
 # -- numbers (1-8) which the 'HBPH - SHW Pipe Diameter' list gave before it gave diameters.
 SMALLEST_WITHOUT_UNITS = 9.5
 
 
-def nearest_listed_sizes(_diameter_mm):
-    # type: (float) -> List[Tuple[str, float]]
-    """Return the label and the diameter (mm) of the nearest listed size, or of two when it is halfway between them.
+def nearest_listed_size(_diameter_mm):
+    # type: (float) -> Tuple[str, float]
+    """Return the label and the diameter (mm) of the nearest listed size.
 
-    Halfway (ie: 7/8 in), the WUFI-Passive and METr exports can get different sizes, because PHX rounds
-    the inches for only one of them.
+    Halfway between two sizes (ie: 7/8 in), return the smaller one, as the WUFI-Passive and METr exports do.
+    It is halfway when its distances to the two sizes differ by less than the tolerance, which is the one in PHX.
     """
-    sizes = [(label, inches * MM_PER_INCH) for label, inches in LISTED_SIZES]
+    sizes = [(label, inches * MM_PER_INCH) for label, inches in LISTED_SIZES]  # -- Smallest first
     nearest = min(abs(listed_mm - _diameter_mm) for _, listed_mm in sizes)
-    return [size for size in sizes if abs(size[1] - _diameter_mm) - nearest < 0.001]
+    return next(size for size in sizes if abs(size[1] - _diameter_mm) - nearest < HALFWAY_TOLERANCE_MM)
 
 
 def _is_small_number_without_units(_value):
@@ -115,15 +118,15 @@ def check_pipe_diameters(_IGH, _values, _exports_listed_size=True):
     for diameter_mm in diameters_mm:
         if diameter_mm is None:
             continue
-        nearest = nearest_listed_sizes(diameter_mm)
-        if abs(nearest[0][1] - diameter_mm) <= TOLERANCE_MM:
+        nearest_label, nearest_mm = nearest_listed_size(diameter_mm)
+        if abs(nearest_mm - diameter_mm) <= TOLERANCE_MM:
             continue
         message = "A pipe diameter of {:g} mm is not on the 'HBPH - SHW Pipe Diameter' list. ".format(diameter_mm)
         if _exports_listed_size:
-            message += "The model keeps it, but WUFI-Passive and METr will get the nearest size: {}."
+            message += "The model keeps it, but WUFI-Passive and METr will get the nearest size: {} ({:g} mm)."
         else:
-            message += "The model keeps it. The nearest size on the list is {}."
-        message = message.format(" or ".join("{} ({:g} mm)".format(*size) for size in nearest))
+            message += "The model keeps it. The nearest size on the list is {} ({:g} mm)."
+        message = message.format(nearest_label, nearest_mm)
         if message not in warnings:
             warnings.append(message)
 
