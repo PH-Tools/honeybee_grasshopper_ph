@@ -68,7 +68,7 @@ inputs_boiler_oil_gas = {
         _description=r"(bool) Is the boiler installed inside the conditioned space? default=True.",
         _type_hint=Hints.GH_BooleanHint_CS(),
     ),
-    4: ComponentInput(_name="fuel", _description=r'Input: "1-Gas" or "2-Oil"'),
+    4: ComponentInput(_name="fuel", _description=r'Input: "1-Gas" or "2-Oil"', _meaning="gas/oil boiler"),
     5: ComponentInput(
         _name="condensing",
         _description='(bool) Is the boiler a more-efficient "condensing" boiler? default=True.',
@@ -122,7 +122,7 @@ inputs_boiler_wood = {
         _description=r"(bool) Is the boiler installed inside the conditioned space? default=True.",
         _type_hint=Hints.GH_BooleanHint_CS(),
     ),
-    4: ComponentInput(_name="fuel", _description=r'Input: "1-Pellets" or "2-Logs"'),
+    4: ComponentInput(_name="fuel", _description=r'Input: "1-Pellets" or "2-Logs"', _meaning="wood boiler"),
     5: ComponentInput(
         _name="effic_in_basic_cycle",
         _description=r"(float) The efficiency of the heat generator in basic cycle. Standard Pellet=0.72, Standard Log=0.60",

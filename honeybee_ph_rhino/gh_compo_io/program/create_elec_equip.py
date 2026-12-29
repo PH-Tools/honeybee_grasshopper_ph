@@ -82,6 +82,7 @@ def _normalize_input_value(_attr_name, _input_value, _current_value):
 # -- Each input's '_name' is the equipment attribute it sets (the value-lookup key) and must not
 # -- change. The '_nickname' is the canvas label. WUFI-Passive and METr read 'energy_demand' through
 # -- 'reference_energy_norm'; PHPP ignores both and reads 'energy_demand_per_use' instead.
+# -- The values of these three inputs are read differently for each type, so they have a '_meaning'.
 
 REF_QUANTITY_CODES = (
     "1-PH-case occupants, 2-Zone occupants, 3-Bedrooms, 4-PH-case units, 5-User defined, "
@@ -89,9 +90,39 @@ REF_QUANTITY_CODES = (
 )
 
 
-def _base_inputs(_ref_quantities, _norm, _energy_demand, _energy_per_use):
-    # type: (str, str, str, str) -> dict[int, ComponentInput]
-    """Return the common input nodes, with the type-specific text for the slots whose meaning varies."""
+# -- The reference quantities which fit each type
+REF_QUANTITIES = {
+    1: (1, 2, 5),
+    2: (1, 2, 5),
+    3: (1, 2, 5),
+    4: (4, 5),
+    5: (4, 5),
+    6: (4, 5),
+    7: (1, 2, 5),
+    13: (3, 5),
+    14: (6, 7, 5),
+    15: (6, 7, 5),
+    16: (8,),
+    11: (5,),
+    17: (5,),
+    18: (5,),
+}
+
+
+def _join_codes(_codes):
+    # type: (tuple[int, ...]) -> str
+    """Return the codes as text: "6, 7 or 5"."""
+    text = [str(code) for code in _codes]
+    return "{} or {}".format(", ".join(text[:-1]), text[-1]) if len(text) > 1 else text[0]
+
+
+def _base_inputs(_type, _norm, _energy_demand, _energy_per_use, _meanings):
+    # type: (int, str, str, str, tuple[str, str, str]) -> dict[int, ComponentInput]
+    """Return the common input nodes, with the type-specific text for the slots whose meaning varies.
+
+    The '_meanings' are those of 'reference_energy_norm', 'energy_demand' and 'energy_demand_per_use'.
+    """
+    norm_meaning, energy_demand_meaning, energy_per_use_meaning = _meanings
     return {
         2: ComponentInput(
             _name="comment",
@@ -103,7 +134,9 @@ def _base_inputs(_ref_quantities, _norm, _energy_demand, _energy_per_use):
             _name="reference_quantity",
             _nickname="ref_quantity",
             _description="(int) WUFI/METr 'Reference quantity': what the energy demand is scaled by. "
-            "Codes: {}.\nFor this type use: {}.\nNot used by PHPP.".format(REF_QUANTITY_CODES, _ref_quantities),
+            "Codes: {}.\nFor this type use: {}.\nNot used by PHPP.".format(
+                REF_QUANTITY_CODES, _join_codes(REF_QUANTITIES[_type])
+            ),
             _type_hint=Hints.GH_IntegerHint_CS(),
         ),
         4: ComponentInput(
@@ -127,18 +160,21 @@ def _base_inputs(_ref_quantities, _norm, _energy_demand, _energy_per_use):
             _description="(int) WUFI/METr 'Energy demand (norm) reference': the period the 'energy_demand' "
             "is given for. For this type: {}.\nNot used by PHPP.".format(_norm),
             _type_hint=Hints.GH_IntegerHint_CS(),
+            _meaning=norm_meaning,
         ),
         7: ComponentInput(
             _name="energy_demand",
             _nickname="energy_demand",
             _description=_energy_demand,
             _type_hint=Component.NewFloatHint(),
+            _meaning=energy_demand_meaning,
         ),
         8: ComponentInput(
             _name="energy_demand_per_use",
             _nickname="energy_per_use_PHPP",
             _description=_energy_per_use,
             _type_hint=Component.NewFloatHint(),
+            _meaning=energy_per_use_meaning,
         ),
         9: ComponentInput(
             _name="combined_energy_factor",
@@ -158,10 +194,11 @@ WATER_CONNECTION = ComponentInput(
 )
 
 inputs_dishwasher = _base_inputs(
-    "1, 2 or 5",
+    1,
     "2-Year",
     "(float) kWh/yr per unit. WUFI/METr 'Annual energy use rating'. Phius default: 269.",
     "(float) kWh/use. PHPP only; WUFI/METr ignore it. PHI default: 1.1.",
+    ("2-Year", "kWh/yr", "kWh/use"),
 )
 inputs_dishwasher.update(
     {
@@ -182,10 +219,11 @@ inputs_dishwasher.update(
 )
 
 inputs_clothes_washer = _base_inputs(
-    "1, 2 or 5",
+    2,
     "2-Year",
     "(float) kWh/yr per unit. WUFI/METr 'Annual energy use'. Phius default: 120.",
     "(float) kWh/use. PHPP only; WUFI/METr ignore it. PHI default: 1.1.",
+    ("2-Year", "kWh/yr", "kWh/use"),
 )
 inputs_clothes_washer.update(
     {
@@ -213,10 +251,12 @@ inputs_clothes_washer.update(
 )
 
 inputs_clothes_dryer = _base_inputs(
-    "1, 2 or 5",
+    3,
     "2-CEF (enter the value in 'CEF')",
-    "Not used by the clothes dryer: WUFI/METr read 'CEF', PHPP reads 'energy_per_use_PHPP'.",
+    "(float) kWh/yr per unit. Only METr reads it, for dryer types 1 to 3 (clothesline and drying closets). "
+    "For the other types, WUFI/METr read 'CEF'. PHPP reads 'energy_per_use_PHPP'.",
     "(float) kWh/use. PHPP only; WUFI/METr ignore it. PHI default: 3.5.",
+    ("2-CEF", "kWh/yr", "kWh/use"),
 )
 inputs_clothes_dryer[9] = ComponentInput(
     _name="combined_energy_factor",
@@ -267,20 +307,21 @@ inputs_clothes_dryer.update(
 )
 
 _fridge_args = (
-    "4 or 5",
     "1-Day or 2-Year",
     "(float) kWh per day (norm 1) or per year (norm 2), per unit. WUFI/METr 'Energy demand (rated)'.",
     "(float) kWh/day. PHPP only; WUFI/METr ignore it.",
+    ("1-Day or 2-Year", "kWh/day or kWh/yr", "kWh/day"),
 )
-inputs_refrigerator = _base_inputs(*_fridge_args)
-inputs_freezer = _base_inputs(*_fridge_args)
-inputs_fridge_freezer = _base_inputs(*_fridge_args)
+inputs_refrigerator = _base_inputs(4, *_fridge_args)
+inputs_freezer = _base_inputs(5, *_fridge_args)
+inputs_fridge_freezer = _base_inputs(6, *_fridge_args)
 
 inputs_cooktop = _base_inputs(
-    "1, 2 or 5",
+    7,
     "1-Use",
     "(float) kWh/use. WUFI/METr 'Energy demand (rated)'. Phius default: 0.2.",
     "(float) kWh/use. PHPP only; WUFI/METr ignore it. PHI default: 0.25.",
+    ("1-Use", "kWh/use", "kWh/use"),
 )
 inputs_cooktop.update(
     {
@@ -294,8 +335,13 @@ inputs_cooktop.update(
     }
 )
 
-_phius_calculated = "(float) default=0. WUFI/METr derive this Phius load from the 'ref_quantity'."
-input_Phius_MEL = _base_inputs("3 or 5", "not used", _phius_calculated, "Not used.")
+_phius_args = (
+    "not used",
+    "(float) default=0. WUFI/METr derive this Phius load from the 'ref_quantity'.",
+    "Not used.",
+    ("not used", "not used", "not used"),
+)
+input_Phius_MEL = _base_inputs(13, *_phius_args)
 
 FRAC_HIGH_EFFICIENCY = ComponentInput(
     _name="frac_high_efficiency",
@@ -305,25 +351,25 @@ FRAC_HIGH_EFFICIENCY = ComponentInput(
     _type_hint=Component.NewFloatHint(),
 )
 
-inputs_Phius_Lighting_Int = _base_inputs("6, 7 or 5", "not used", _phius_calculated, "Not used.")
+inputs_Phius_Lighting_Int = _base_inputs(14, *_phius_args)
 inputs_Phius_Lighting_Int.update({10: FRAC_HIGH_EFFICIENCY})
 
-inputs_Phius_Lighting_Ext = _base_inputs("6, 7 or 5", "not used", _phius_calculated, "Not used.")
+inputs_Phius_Lighting_Ext = _base_inputs(15, *_phius_args)
 inputs_Phius_Lighting_Ext.update({10: FRAC_HIGH_EFFICIENCY})
 
-inputs_Phius_Lighting_Garage = _base_inputs("8", "not used", _phius_calculated, "Not used.")
+inputs_Phius_Lighting_Garage = _base_inputs(16, *_phius_args)
 inputs_Phius_Lighting_Garage.update({10: FRAC_HIGH_EFFICIENCY})
 
 _custom_args = (
-    "5",
     "not used",
     "(float) kWh/yr per unit. WUFI/METr get 'energy_demand' x 'quantity' on a single line; "
     "PHPP gets the same total on its annual row.",
     "Not used.",
+    ("not used", "kWh/yr", "not used"),
 )
-inputs_Custom_Elec = _base_inputs(*_custom_args)
-inputs_Custom_Lighting = _base_inputs(*_custom_args)
-inputs_Custom_MEL = _base_inputs(*_custom_args)
+inputs_Custom_Elec = _base_inputs(11, *_custom_args)
+inputs_Custom_Lighting = _base_inputs(17, *_custom_args)
+inputs_Custom_MEL = _base_inputs(18, *_custom_args)
 
 inputs_phius_defaults = {}
 inputs_phi_defaults = {}
@@ -484,12 +530,26 @@ class GHCompo_CreateElecEquip(object):
 
         return _equipment_obj
 
+    def check_reference_quantity(self):
+        # type: () -> None
+        """Warn if the user's 'reference_quantity' does not fit the type. It is used all the same."""
+        # -- A code means the same for every type, so it stays in use when the type changes.
+        is_set, code = _normalize_input_value("reference_quantity", self.input_dict.get("reference_quantity"), 0)
+        codes = REF_QUANTITIES.get(self.equip_type)
+        if is_set and codes and code not in codes:
+            self.IGH.warning(
+                "The 'ref_quantity' {} does not fit equipment type {}. Use {}. Codes: {}.".format(
+                    code, self.equip_type, _join_codes(codes), REF_QUANTITY_CODES
+                )
+            )
+
     def run(self):
         # type: () -> list[ph_equipment.PhEquipment]
         equipment_ = []
         if not self.ready:
             return equipment_
 
+        self.check_reference_quantity()
         for equip_class in self.get_equipment_classes():
             equipment_obj = equip_class()
             equipment_obj = self.set_object_attributes(equipment_obj)

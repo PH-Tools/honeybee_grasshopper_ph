@@ -2,6 +2,7 @@
 """A value connected for one type is not used as another input when the component's type changes.
 
 https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/169
+https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/173
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
+from honeybee_ph_utils.enumerables import ValueNotAllowedError
 from ph_gh_component_io import gh_io as shared_gh_io
 from test_component_export import FOLDER, _component, _item
 
@@ -49,6 +51,47 @@ GH_IO = {
     "honeybee_ph_rhino": gh_io,
     "ph_gh_component_io": shared_gh_io,
 }  # -- Both have these functions (#55)
+
+# -- The inputs which keep their name while the value means something else: each meaning, and the types which have it.
+# -- Saved files hold these texts. To change one, add the old '<name> (<meaning>)' to the '_former_names' of the input.
+MEANINGS = {
+    ("Create SHW Heater", "fuel"): {"gas/oil boiler": ["2"], "wood boiler": ["3"]},
+    ("PHI Certification", "_building_use_type"): {"PHPP 9": ["9"], "PHPP 10": ["10"]},
+    ("PHI Certification", "_primary_energy_type"): {"PHPP 9": ["9"], "PHPP 10": ["10"]},
+    ("Create PH Equipment", "reference_energy_norm"): {
+        "2-Year": ["1", "2"],
+        "2-CEF": ["3"],
+        "1-Day or 2-Year": ["4", "5", "6"],
+        "1-Use": ["7"],
+        "not used": ["11", "13", "14", "15", "16", "17", "18"],
+    },
+    ("Create PH Equipment", "energy_demand"): {
+        "kWh/yr": ["1", "2", "3", "11", "17", "18"],
+        "not used": ["13", "14", "15", "16"],
+        "kWh/day or kWh/yr": ["4", "5", "6"],
+        "kWh/use": ["7"],
+    },
+    ("Create PH Equipment", "energy_demand_per_use"): {
+        "kWh/use": ["1", "2", "3", "7"],
+        "kWh/day": ["4", "5", "6"],
+        "not used": ["11", "13", "14", "15", "16", "17", "18"],
+    },
+}
+# -- The other inputs whose help text changes with the type, and why their value can stay in use
+SAME_MEANING = {
+    ("Create SHW Heater", "in_conditioned_space"): "Only the words differ",
+    ("Create SHW Heater", "annual_COP"): "Only the words differ",
+    ("Create SHW Heater", "total_system_perf_ratio"): "Only the words differ",
+    ("Create Cooling Params", "min_coil_temp"): "Only the words differ",
+    ("Create Space Conditioning System", "fuel"): "A fuel of the other boiler type is refused",
+    ("Create SHW Piping Method", "pipe_diameter"): "Only the default differs",
+    ("Create PH Equipment", "reference_quantity"): "One code table. The worker warns if a code does not fit the type",
+    ("Create PH Equipment", "combined_energy_factor"): "Used by one type only",
+    ("PHI Certification", "_ihg_type"): "The same codes",
+    ("PHI Certification", "_retrofit"): "The same codes",
+    ("PHI Certification", "_certification_type"): "A code of the other PHPP version is refused",
+    ("PHI Certification", "_certification_class"): "A code of the other PHPP version is refused",
+}
 MONTHLY = "6"  # -- The heat pump type of Create Space Conditioning System with list inputs
 
 
@@ -155,8 +198,11 @@ class Canvas:
         """Rhino 8 loads a node's label as its name. It keeps the help text, the IDs and the typed values."""
         for node in self.nodes:
             node.Name = node.NickName
-            if old_version:  # -- v2.1.1 and earlier did not record the connections in the help text
-                node.Description = node.Description.split("\n\n[connected ")[0]
+            if old_version:  # -- The help text has no meanings up to v2.2.0, and no connections up to v2.1.1
+                text, _, record = node.Description.partition("\n\n[connected ")
+                node.Description = text.split("\n\n[input: ")[0]
+                if record and old_version == "v2.2.0":
+                    node.Description += "\n\n[connected " + re.sub(r" \([^;\]]*\)", "", record)
 
     def copy(self, with_sources=True):
         """A copy gets new IDs, as do the sources that are copied with it."""
@@ -172,6 +218,12 @@ def nothing(value):
 
 def is_input(name):
     return bool(name.strip("- "))
+
+
+def with_meaning(component, type_, name):
+    """The name of an input with its meaning for the type, if it has one."""
+    meanings = MEANINGS.get((component, name), {})
+    return "".join([name] + [" ({})".format(meaning) for meaning, types in meanings.items() if type_ in types])
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -199,15 +251,34 @@ def test_a_value_is_only_used_for_the_input_it_was_connected_to(name, between):
                 values = canvas.solve(second)
                 label = after[i].name if i in after else "-"
                 case = "{}: node {}, type {} to {}".format(name, i, first, second)
-                if label == before[i].name:
+                old_input, new_input = with_meaning(name, first, before[i].name), with_meaning(name, second, label)
+                if new_input == old_input:
                     assert values[label] in (0.5, [0.5]) and not canvas.warnings, case
                 elif is_input(label):
                     assert nothing(values[label]), case
-                    assert len(canvas.warnings) == 1 and before[i].name in canvas.warnings[0], case
+                    assert len(canvas.warnings) == 1 and "'{}'".format(old_input) in canvas.warnings[0], case
                 else:
                     assert not canvas.warnings, case
                 used = [n for n, value in values.items() if is_input(n) and not nothing(value)]
                 assert used in ([], [before[i].name]), case
+
+
+@pytest.mark.parametrize("name", list(COMPONENTS))
+def test_an_input_whose_help_text_changes_with_the_type_has_a_meaning(name):
+    """If this fails: does a value still mean the same for each type? If not, give the input a '_meaning' for each type
+    and add it to MEANINGS. If it does, add it to SAME_MEANING."""
+    get_inputs, types, start = COMPONENTS[name]
+    texts, meanings = {}, {}
+    for type_ in types:
+        for i, node in get_inputs(type_).items():
+            if i >= start and is_input(node.name):
+                texts.setdefault((i, node.name), set()).add((node.description, node.access, node.target_unit))
+                meanings.setdefault(node.name, set()).add(node.meaning)
+
+    changing = {input_name for (_, input_name), found in texts.items() if len(found) > 1}
+    assert changing == {i for component, i in list(MEANINGS) + list(SAME_MEANING) if component == name}
+    for input_name, found in meanings.items():
+        assert found == set(MEANINGS.get((name, input_name), {None: []})), input_name
 
 
 @pytest.mark.parametrize(
@@ -241,6 +312,96 @@ def test_no_label_names_two_inputs_of_a_component(name):
             names.setdefault(label, set()).add(node.name)
 
     assert not {label: found for label, found in names.items() if len(found) > 1}
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# -- An input that keeps its name while the value means something else
+
+
+@pytest.fixture(params=GH_IO.values(), ids=GH_IO.keys())
+def boiler(request):
+    """Create SHW Heater as an oil boiler: 'fuel' is 2, which is logs for a wood boiler."""
+    canvas = Canvas("Create SHW Heater", request.param)
+    canvas.solve("2")
+    canvas.node("fuel").connect("2")
+    assert canvas.solve("2")["fuel"] == 2.0
+    return canvas
+
+
+def test_the_warning_names_both_meanings(boiler):
+    assert boiler.solve("3")["fuel"] is None
+
+    (warning,) = boiler.warnings
+    assert "It was set for 'fuel (gas/oil boiler)'" in warning
+    assert "To use it for 'fuel (wood boiler)', disconnect the wire" in warning
+
+
+def test_the_value_is_used_for_the_new_meaning_once_it_is_connected_again(boiler):
+    boiler.solve("3")
+    boiler.node("fuel").connect("1")
+
+    assert boiler.solve("3")["fuel"] == 1.0
+    assert boiler.warnings == []
+    assert boiler.solve("2")["fuel"] is None
+
+
+def test_the_label_on_the_canvas_does_not_show_the_meaning(boiler):
+    node = boiler.node("fuel")
+    assert (node.Name, node.NickName) == ("fuel", "fuel")
+
+
+@pytest.mark.parametrize("saved", [False, True], ids=["open", "saved-and-loaded"])
+def test_a_meaning_that_changes_before_the_next_solve_is_noticed(boiler, saved):
+    """For example with the solver locked: connect a wire, then change the type."""
+    boiler.node("fuel").connect("1")
+    if saved:
+        boiler.save_and_load()
+
+    assert boiler.solve("3")["fuel"] is None
+    assert len(boiler.warnings) == 1
+
+
+def test_a_copy_keeps_the_meaning(boiler):
+    boiler.save_and_load()
+    boiler.copy()
+
+    assert boiler.solve("3")["fuel"] is None
+    assert boiler.solve("2")["fuel"] == 2.0
+
+
+@pytest.mark.parametrize("gh_io", GH_IO.values(), ids=GH_IO.keys())
+def test_a_help_text_that_looks_like_the_record_changes_nothing(gh_io):
+    canvas = Canvas("Create SHW Heater", gh_io)
+    canvas.get_inputs = lambda type_: {4: gh_io.ComponentInput("fuel", "See [input: example] here.", _meaning=type_)}
+    canvas.solve("oil")
+    canvas.node("fuel").connect("2")
+
+    assert canvas.solve("oil")["fuel"] == 2.0
+    assert canvas.solve("wood")["fuel"] is None
+
+
+@pytest.mark.parametrize("meaning", ["oil; grade 2", "oil [2]", "oil\n2"])
+@pytest.mark.parametrize("gh_io", GH_IO.values(), ids=GH_IO.keys())
+def test_a_meaning_that_would_break_the_record_is_refused(gh_io, meaning):
+    with pytest.raises(ValueError, match="cannot contain"):
+        gh_io.ComponentInput("fuel", _meaning=meaning)
+
+
+@pytest.mark.parametrize("given, other", [(9, 10), (10, 9)])
+@pytest.mark.parametrize("name", ["_certification_type", "_certification_class"])
+def test_a_certification_code_of_the_other_phpp_version_is_refused(fake_igh, name, given, other):
+    def certification(version, code):
+        inputs = {node.name: None for node in Phi.get_component_inputs(version).values()}
+        return Phi.GHCompo_PhiCertification(fake_igh, version, dict(inputs, **{name: code})).run()
+
+    codes = re.findall(
+        r"^ +(\d+)-", {n.name: n for n in Phi.get_component_inputs(given).values()}[name].description, re.M
+    )
+    assert codes
+    for code in codes:
+        certification(given, code)
+        with pytest.raises(ValueNotAllowedError):
+            certification(other, code)
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -451,6 +612,24 @@ def test_a_file_saved_before_an_input_was_renamed_keeps_its_value(type_, old, ne
 
     assert canvas.solve(type_)[new] == 3.0
     assert canvas.warnings == []
+
+
+@pytest.mark.parametrize("version", ["v2.1.1", "v2.2.0", None], ids=["v2.1.1", "v2.2.0", "new"])
+@pytest.mark.parametrize("name, input_name", list(MEANINGS))
+def test_a_file_saved_before_an_input_had_a_meaning_keeps_its_value(name, input_name, version):
+    """The value belongs to the type of the first solve. After that, a change of type is noticed."""
+    for (_, (first, *_)), (_, (second, *_)) in itertools.permutations(MEANINGS[name, input_name].items(), 2):
+        canvas = Canvas(name)
+        canvas.solve(first)
+        canvas.node(input_name).connect("10")
+        canvas.solve(first)
+        canvas.save_and_load(version)
+        case = "type {} to {}".format(first, second)
+
+        for _ in range(2):
+            assert canvas.solve(first)[input_name] == 10.0 and not canvas.warnings, case
+        assert canvas.solve(second)[input_name] is None and len(canvas.warnings) == 1, case
+        assert canvas.solve(first)[input_name] == 10.0, case
 
 
 def test_a_list_input_reads_as_an_empty_list():
