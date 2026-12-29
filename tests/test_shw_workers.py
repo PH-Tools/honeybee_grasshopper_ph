@@ -32,8 +32,8 @@ def _tank(igh=None):
     return GHCompo_CreateSHWTank(None, "Tank", None, None, None, None, None, None, None, None, igh).run()
 
 
-def _heater(igh, inputs=None):
-    return GHCompo_CreateSHWHeater(igh, "1", inputs or {}).run()
+def _heater(igh, inputs=None, type_id="1"):
+    return GHCompo_CreateSHWHeater(igh, type_id, inputs or {}).run()
 
 
 def _fixtures(igh, count=4):
@@ -137,6 +137,46 @@ def test_a_heater_keeps_a_given_zero_or_false(fake_igh):
     assert heater.percent_coverage == 0.0
     assert heater.in_conditioned_space is False
     assert heater.display_name == heater.identifier  # -- Not a random default
+
+
+@pytest.mark.parametrize("type_id", ["5", "7"])
+@pytest.mark.parametrize(
+    "cop, ratio, stored",
+    [
+        (None, None, (None, None)),
+        (4.0, None, (4.0, 0.25)),
+        ("", 0.25, (4.0, 0.25)),
+        # -- Both typed: kept as typed if one is the rounded inverse of the other
+        (4.11, 0.24, (4.11, 0.24)),
+        (1.7, 0.58, (1.7, 0.58)),
+    ],
+)
+def test_the_cop_and_the_performance_ratio_of_a_heater_are_the_inverse_of_each_other(
+    fake_igh, type_id, cop, ratio, stored
+):
+    heater = _heater(fake_igh, {"annual_COP": cop, "total_system_perf_ratio": ratio}, type_id)
+
+    assert (heater.annual_COP, heater.total_system_perf_ratio) == stored
+
+
+@pytest.mark.parametrize("type_id", ["5", "7"])
+@pytest.mark.parametrize(
+    "inputs, message",
+    [
+        ({"annual_COP": 4.0, "total_system_perf_ratio": 0.4}, "'annual_COP'.*'total_system_perf_ratio'.*do not agree"),
+        ({"annual_COP": 0.0}, "'annual_COP' must be greater than 0"),
+        ({"total_system_perf_ratio": -0.4}, "'total_system_perf_ratio' must be greater than 0"),
+    ],
+)
+def test_a_cop_or_a_performance_ratio_of_a_heater_that_cannot_be_is_refused(fake_igh, type_id, inputs, message):
+    with pytest.raises(ValueError, match=message):
+        _heater(fake_igh, inputs, type_id)
+
+
+def test_the_energy_factor_of_a_heater_has_no_part_in_the_performance_ratio(fake_igh):
+    heater = _heater(fake_igh, {"annual_COP": 4.0, "annual_energy_factor": 3.57}, "7")
+
+    assert (heater.annual_COP, heater.total_system_perf_ratio, heater.annual_energy_factor) == (4.0, 0.25, 3.57)
 
 
 def test_an_explicit_zero_tap_count_is_kept(fake_igh):

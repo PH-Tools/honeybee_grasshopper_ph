@@ -20,6 +20,7 @@ except ImportError:
 try:
     from honeybee_ph_rhino import gh_io
     from honeybee_ph_rhino.gh_compo_io import ghio_validators
+    from honeybee_ph_rhino.gh_compo_io._heat_pump_performance import match_cop_and_ratio, performance_value
     from honeybee_ph_rhino.gh_io import ComponentInput
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph_rhino:\n\t{}".format(e))
@@ -231,20 +232,6 @@ def boiler_fuel(_system_class, _input):
         )
 
 
-def performance_value(_name, _input):
-    # type: (str, Any) -> Any
-    """Return a heat pump's COP or performance ratio (or list of them) as floats. Raise ValueError for 0 or less."""
-    if isinstance(_input, (list, tuple, set)):
-        return [performance_value(_name, value) for value in _input]
-    try:
-        value = float(_input)
-    except (TypeError, ValueError):
-        raise ValueError("Error: input for '{}' must be a number. Got: {!r}.".format(_name, _input))
-    if not value > 0:
-        raise ValueError("Error: input for '{}' must be greater than 0. Got: {}.".format(_name, _input))
-    return value
-
-
 def check_monthly_points(_name, _input):
     # type: (str, Any) -> None
     """Raise ValueError for more values than a monthly heat pump has rating points. It would drop them silently."""
@@ -253,16 +240,6 @@ def check_monthly_points(_name, _input):
             "Error: input for '{}' takes one or two values. Got: {}. A monthly heat pump has only two "
             "rating points.".format(_name, len(_input))
         )
-
-
-def are_inverse(_cop, _ratio):
-    # type: (float, float) -> bool
-    """True if the ratio is within 0.005 of 1/COP, or the COP is within 0.05 of 1/ratio.
-
-    That is the most that rounding a ratio to 2 decimals, or a COP to 1 decimal, can change it.
-    """
-    tolerance = 1e-9  # -- So that a value exactly halfway, such as 0.13 for a COP of 8, agrees
-    return abs(1.0 / _cop - _ratio) <= 0.005 + tolerance or abs(1.0 / _ratio - _cop) <= 0.05 + tolerance
 
 
 class GHCompo_CreateSpaceConditioningSystem(object):
@@ -416,20 +393,12 @@ class GHCompo_CreateSpaceConditioningSystem(object):
     def match_performance_ratio_to_cop(self, _system):
         # type: (heat_pumps.PhHeatPumpAnnual) -> None
         """Calculate the COP or the performance ratio from the other if only one is input. Raise if both contradict."""
-        has_cop = self._input_or("annual_COP", None) is not None
-        has_ratio = self._input_or("total_system_perf_ratio", None) is not None
-        if has_cop and has_ratio:
-            if not are_inverse(_system.annual_COP, _system.total_system_perf_ratio):
-                raise ValueError(
-                    "Error: the inputs 'annual_COP' ({}) and 'total_system_perf_ratio' ({}) do not agree. The ratio is "
-                    "the inverse of the COP, here {:.3f}. Leave one of them blank to calculate it from the other.".format(
-                        _system.annual_COP, _system.total_system_perf_ratio, 1.0 / _system.annual_COP
-                    )
-                )
-        elif has_cop:
-            _system.total_system_perf_ratio = 1.0 / _system.annual_COP
-        elif has_ratio:
-            _system.annual_COP = 1.0 / _system.total_system_perf_ratio
+        names = ("annual_COP", "total_system_perf_ratio")
+        # -- The defaults of the system are not inputs
+        typed = [None if self._input_or(name, None) is None else getattr(_system, name) for name in names]
+        cop, ratio = match_cop_and_ratio(*typed)
+        if cop is not None:
+            _system.annual_COP, _system.total_system_perf_ratio = cop, ratio
 
     def warn_cooling_without_dehumidification(self, _system):
         # type: (heat_pumps.PhHeatPumpSystem) -> None
