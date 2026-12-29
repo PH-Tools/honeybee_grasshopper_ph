@@ -151,10 +151,12 @@ class Canvas:
         (node,) = [node for node in self.nodes if node.Name == name]
         return node
 
-    def save_and_load(self):
+    def save_and_load(self, old_version=False):
         """Rhino 8 loads a node's label as its name. It keeps the help text, the IDs and the typed values."""
         for node in self.nodes:
             node.Name = node.NickName
+            if old_version:  # -- v2.1.1 and earlier did not record the connections in the help text
+                node.Description = node.Description.split("\n\n[connected ")[0]
 
     def copy(self, with_sources=True):
         """A copy gets new IDs, as do the sources that are copied with it."""
@@ -319,12 +321,14 @@ def test_the_value_stays_unused_after_a_save_and_a_copy(switched, with_sources):
     assert switched.solve("2")["effic_at_30_perc_load"] == 0.95
 
 
-def test_a_type_changed_before_the_first_solve_of_a_loaded_file_is_noticed():
-    canvas = Canvas("Create SHW Heater")
+@pytest.mark.parametrize("old_version", [False, True], ids=["new-file", "old-file"])
+@pytest.mark.parametrize("gh_io", GH_IO.values(), ids=GH_IO.keys())
+def test_a_type_changed_before_the_first_solve_of_a_loaded_file_is_noticed(gh_io, old_version):
+    canvas = Canvas("Create SHW Heater", gh_io)
     canvas.solve("2")
     canvas.node("effic_at_30_perc_load").connect("0.95")
     canvas.solve("2")
-    canvas.save_and_load()
+    canvas.save_and_load(old_version)
 
     assert canvas.solve("6")["ambient_temp_1"] is None
     assert len(canvas.warnings) == 1
@@ -414,13 +418,14 @@ def test_a_copy_without_all_its_wires_does_not_guess(mixed, kept):
 # -- Saved files keep their connections
 
 
-def test_a_label_that_is_not_the_name_survives_a_save():
+@pytest.mark.parametrize("old_version", [False, True], ids=["new-file", "old-file"])
+def test_a_label_that_is_not_the_name_survives_a_save(old_version):
     """Create PH Equipment shows 'MEF' for 'modified_energy_factor'. After a load, 'MEF' is also the node's name."""
     canvas = Canvas("Create PH Equipment")
     canvas.solve("2")
     canvas.node("modified_energy_factor").connect("2.7")
     canvas.solve("2")
-    canvas.save_and_load()
+    canvas.save_and_load(old_version)
 
     assert canvas.solve("2")["modified_energy_factor"] == 2.7
     assert canvas.warnings == []
