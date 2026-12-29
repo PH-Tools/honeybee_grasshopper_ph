@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # -*- Python Version: 2.7 -*-
 
-"""GHCompo Interface: HBPH - Add Renewable Energy Systems."""
+"""GHCompo Interface: HBPH - Add Renewable Energy Devices."""
 
 try:
     from typing import Any, List
