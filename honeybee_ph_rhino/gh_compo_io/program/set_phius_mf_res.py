@@ -154,6 +154,18 @@ class GHCompo_SetPhiusMFResidentialRoomLoads(object):
             return False
         return True
 
+    def check_all_rooms_have_people(self):
+        # type: () -> None
+        """Stop if any HB-Room has no 'People': it is not a dwelling, but would get a share of the loads."""
+        names = [rm.display_name for rm in self.hb_rooms if rm.properties.energy.people is None]  # type: ignore
+        if names:
+            raise ValueError(
+                "Error: There is no 'People' property assigned to room: '{}'. Only connect the residential "
+                "rooms here. For a corridor or a similar room, use the 'Set Phius Multi-Family Non-Residential "
+                "Room Loads' component. If the room is part of a dwelling, use the HB-PH 'Set Dwelling' "
+                "component first.".format("', '".join(names))
+            )
+
     def collect_hb_room_props(self):
         # type: () -> None
         """Collect the room properties for the Phius-MF-PhEquipment."""
@@ -237,6 +249,7 @@ class GHCompo_SetPhiusMFResidentialRoomLoads(object):
         if not self.ready:
             return self.hb_rooms
 
+        self.check_all_rooms_have_people()
         self.collect_hb_room_props()
         self.setup_ph_equipment()
         new_process_loads = self.create_ph_process_load(self.ph_equipment)
