@@ -281,19 +281,7 @@ def test_an_input_whose_help_text_changes_with_the_type_has_a_meaning(name):
         assert found == set(MEANINGS.get((name, input_name), {None: []})), input_name
 
 
-@pytest.mark.parametrize(
-    "name",
-    [
-        (
-            pytest.param(
-                name, marks=pytest.mark.xfail(strict=True, reason="It has 14 nodes and type 3 needs 15 (#176)")
-            )
-            if name == "Create PH Equipment"
-            else name
-        )
-        for name in COMPONENTS
-    ],
-)
+@pytest.mark.parametrize("name", list(COMPONENTS))
 def test_the_component_has_a_node_for_every_input(name):
     get_inputs, types, _ = COMPONENTS[name]
 
