@@ -257,7 +257,10 @@ def check_monthly_points(_name, _input):
 
 def are_inverse(_cop, _ratio):
     # type: (float, float) -> bool
-    """True if the ratio is 1/COP rounded to 2 decimals, or the COP is 1/ratio rounded to 1 decimal."""
+    """True if the ratio is within 0.005 of 1/COP, or the COP is within 0.05 of 1/ratio.
+
+    That is the most that rounding a ratio to 2 decimals, or a COP to 1 decimal, can change it.
+    """
     tolerance = 1e-9  # -- So that a value exactly halfway, such as 0.13 for a COP of 8, agrees
     return abs(1.0 / _cop - _ratio) <= 0.005 + tolerance or abs(1.0 / _ratio - _cop) <= 0.05 + tolerance
 
