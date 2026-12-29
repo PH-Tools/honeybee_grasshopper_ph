@@ -66,8 +66,9 @@ EM December 28, 2026
             add to the System.
         
         piping_method_: [PhHwPipingMethod] Optional. The hot water piping calculation method
-            from an 'HBPH - Create SHW Piping Method' component. If nothing is connected, the
-            WUFI-Passive and METr exports use their default method, with low-flow fixtures.
+            from an 'HBPH - Create SHW Piping Method' component. The WUFI-Passive and METr exports
+            use one method for all the SHW Systems in a Building Segment. If none is connected, or 
+            if the systems have different methods, they use the default method with low-flow fixtures.
     
     Returns:
         hb_shw_: [PhHotWaterSystem] A new PH-HVAC Hot Water System object which can be applied 
