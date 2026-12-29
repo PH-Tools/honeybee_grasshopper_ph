@@ -14,6 +14,11 @@ except ImportError as e:
     raise ImportError("\nFailed to import honeybee:\n\t{}".format(e))
 
 try:
+    from honeybee_energy.properties.room import RoomEnergyProperties
+except ImportError as e:
+    raise ImportError("\nFailed to import honeybee_energy:\n\t{}".format(e))
+
+try:
     from honeybee_ph.properties.room import RoomPhProperties
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee:\n\t{}".format(e))
@@ -49,6 +54,37 @@ def check_for_rooms_without_spaces(_hb_rooms, _IGH):
         "in the totals. That is correct for a shaft, an attic, or a similar room. If the room should be "
         "included, use the HB-PH 'Create Spaces' and 'Add Spaces' components to add Spaces to it "
         "first.".format("', '".join(names))
+    )
+    print(msg)
+    _IGH.warning(msg)
+
+
+def get_missing_load_names(_hb_room):
+    # type: (Room) -> list[str]
+    """Return the names of the loads in the calculation which the Honeybee-Room does not have."""
+    room_prop_energy = getattr(_hb_room.properties, "energy")  # type: RoomEnergyProperties
+    loads = [
+        ("Lighting", room_prop_energy.lighting),
+        ("Electric Equipment", room_prop_energy.electric_equipment),
+    ]
+    return [name for name, load in loads if load is None]
+
+
+def check_for_rooms_without_loads(_hb_rooms, _IGH):
+    # type: (list[Room], gh_io.IGH) -> None
+    """Warn about the Honeybee-Rooms with PH-Spaces, but no Lighting or Electric Equipment load."""
+    names = []
+    for hb_room in _hb_rooms:
+        missing = get_missing_load_names(hb_room)
+        if missing and getattr(hb_room.properties, "ph").spaces:
+            names.append("'{}' ({})".format(hb_room.display_name, ", ".join(missing)))
+    if not names:
+        return
+
+    msg = (
+        "Warning: These rooms do not have all the loads. The missing loads are: {}. A missing load counts as 0 "
+        "in the totals. That is correct for a shaft, an attic, or a similar room. Check that each of these "
+        "rooms has the right program.".format(", ".join(names))
     )
     print(msg)
     _IGH.warning(msg)
@@ -128,6 +164,7 @@ class GHCompo_GetPhiusMFNonResidentialLoadData(object):
         # -- Break out the Non-Res. HB-Rooms, Create Non-Res. Spaces
         hb_nonres_rooms = [rm for rm in self.hb_rooms if not room_is_dwelling(rm)]
         check_for_rooms_without_spaces(hb_nonres_rooms, self.IGH)
+        check_for_rooms_without_loads(hb_nonres_rooms, self.IGH)
         phius_non_res_rooms = get_PhiusNonResRooms(hb_nonres_rooms, self.IGH.get_rhino_areas_unit_name())
 
         # ---------------------------------------------------------------------
