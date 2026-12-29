@@ -45,6 +45,7 @@ try:
         get_num_dwellings,
         get_num_occupants,
         get_room_floor_area_ft2,
+        room_is_dwelling,
     )
     from honeybee_ph_rhino.gh_compo_io.program._schedules import SchedulesCollection
 except ImportError as e:
@@ -166,6 +167,25 @@ class GHCompo_SetPhiusMFResidentialRoomLoads(object):
                 "component first.".format("', '".join(names))
             )
 
+    def check_all_rooms_are_dwellings(self):
+        # type: () -> None
+        """Warn about the HB-Rooms which are not dwellings. They still get the loads.
+
+        This does not stop: in a file in which 'Set Dwelling' was never used, no HB-Room is a dwelling.
+        """
+        names = [rm.display_name for rm in self.hb_rooms if not room_is_dwelling(rm)]
+        if not names:
+            return
+
+        msg = (
+            "Warning: These rooms are not a dwelling: '{}'. Each of them still gets the residential loads. "
+            "Only connect the residential rooms here, for example from 'hb_residential_rooms_' of the 'Get Phius "
+            "Multi-Family Residential Room Loads' component. If the room is an apartment, use the HB-PH 'Set "
+            "Dwelling' component on it first.".format("', '".join(names))
+        )
+        print(msg)
+        self.IGH.warning(msg)
+
     def collect_hb_room_props(self):
         # type: () -> None
         """Collect the room properties for the Phius-MF-PhEquipment."""
@@ -250,6 +270,7 @@ class GHCompo_SetPhiusMFResidentialRoomLoads(object):
             return self.hb_rooms
 
         self.check_all_rooms_have_people()
+        self.check_all_rooms_are_dwellings()
         self.collect_hb_room_props()
         self.setup_ph_equipment()
         new_process_loads = self.create_ph_process_load(self.ph_equipment)
