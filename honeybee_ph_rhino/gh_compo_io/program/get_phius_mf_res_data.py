@@ -16,19 +16,17 @@ except ImportError as e:
     raise ImportError("\nFailed to import honeybee:\n\t{}".format(e))
 
 try:
-    from honeybee_energy.properties.room import RoomEnergyProperties
-except ImportError as e:
-    raise ImportError("\nFailed to import honeybee:\n\t{}".format(e))
-
-
-try:
     from honeybee_energy_ph.load import phius_mf
-    from honeybee_energy_ph.properties.load.people import PeoplePhProperties
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_energy_ph:\n\t{}".format(e))
 
 try:
     from ph_gh_component_io import gh_io
+except ImportError as e:
+    raise ImportError("\nFailed to import honeybee_ph_rhino:\n\t{}".format(e))
+
+try:
+    from honeybee_ph_rhino.gh_compo_io.program._get_room_data import room_is_dwelling
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph_rhino:\n\t{}".format(e))
 
@@ -58,13 +56,23 @@ def spaces_error(_hb_rooms):
     return None
 
 
-def people_error(_hb_rooms):
-    # type: (list[Room]) -> Room | None
-    """Returns any room that does not have the 'People' HBE property applied."""
-    for rm in _hb_rooms:
-        if rm.properties.energy.people is None:  # type: ignore
-            return rm
-    return None
+def check_for_rooms_without_people(_hb_rooms, _IGH):
+    # type: (list[Room], gh_io.IGH) -> None
+    """Warn about the Honeybee-Rooms with no 'People' load, which are never dwellings."""
+    names = [rm.display_name for rm in _hb_rooms if rm.properties.energy.people is None]  # type: ignore
+    if not names:
+        return
+
+    msg = (
+        "Warning: There is no 'People' property assigned to room: '{}'. This calculator treats a room "
+        "without 'People' as non-residential, and leaves it out. That is correct for a corridor or a "
+        "similar room. If the room is part of a dwelling, use the HB-PH 'Set Dwelling' component first, "
+        "and then the HB-PH 'Set Occupancy' component to assign the number of bedrooms per-HB-Room.".format(
+            "', '".join(names)
+        )
+    )
+    print(msg)
+    _IGH.warning(msg)
 
 
 def check_res_room_inputs(_hb_rooms, _IGH):
@@ -99,25 +107,6 @@ def check_res_room_inputs(_hb_rooms, _IGH):
         )
         print(msg)
         _IGH.error(msg)
-
-    # -- Check that all the rooms have a "People"
-    rm = people_error(_hb_rooms)
-    if rm_with_error:
-        msg = (
-            "Error: There is no 'People' property assigned to room: '{}'. Be sure to use "
-            "the HB-PH 'Set Occupancy' component to assign the number of bedrooms per-HB-Room "
-            "before using this calculator.".format(rm_with_error.display_name)
-        )
-        _IGH.error(msg)
-        print(msg)
-
-
-def room_is_dwelling(_hb_room):
-    # type: (Room) -> bool
-    """Return True if the Honeybee-Room is a 'dwelling' (residential)?"""
-    hb_room_prop_e = getattr(_hb_room.properties, "energy")  # type: RoomEnergyProperties
-    hb_room_prop_e_prop_ph = getattr(hb_room_prop_e.people.properties, "ph")  # type: PeoplePhProperties
-    return hb_room_prop_e_prop_ph.is_residential
 
 
 def sort_rooms_by_story(_hb_rooms):
@@ -226,6 +215,7 @@ class GHCompo_GetPhiusMFResidentialLoadData(object):
         hb_res_rooms_ = [rm for rm in self.hb_rooms if room_is_dwelling(rm)]
 
         # -- Check the inputs for errors, display warnings
+        check_for_rooms_without_people(self.hb_rooms, self.IGH)
         check_res_room_inputs(hb_res_rooms_, self.IGH)
 
         # ---------------------------------------------------------------------
