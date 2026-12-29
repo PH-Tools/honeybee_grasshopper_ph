@@ -198,17 +198,19 @@ inputs_heat_pump_annual = {
     ),
     4: ComponentInput(
         _name="annual_COP",
-        _description=r"(float) Annual Coefficient of Performance (COP). Defined as: energy-out/energy-in. "
-        "If blank, it is the inverse of the 'total_system_perf_ratio'.",
+        _description=r"(float) Annual Coefficient of Performance (COP) of the hot water heat pump. "
+        "Defined as: energy-out/energy-in. If blank, it is the inverse of the 'total_system_perf_ratio'.",
         _type_hint=Component.NewFloatHint(),
+        _meaning="water heater",
     ),
     5: ComponentInput(
         _name="total_system_perf_ratio",
-        _description=r"(float) Total annual system performance ratio of heat generator. Inverse of the COP. "
+        _description=r"(float) Total annual system performance ratio of the hot water heat pump. Inverse of the COP. "
         "Defined as: energy-in/energy-out. If blank, it is calculated from the 'annual_COP'. "
         "If both are input, they have to agree.",
         _type_hint=Component.NewFloatHint(),
         _former_names=("annual_system_perf_ratio",),
+        _meaning="water heater",
     ),
 }
 
@@ -272,21 +274,24 @@ inputs_heat_pump_inside = {
     ),
     4: ComponentInput(
         _name="annual_COP",
-        _description=r"(float) Annual Coefficient of Performance (COP). Defined as: energy-out/energy-in. "
-        "If blank, it is the inverse of the 'total_system_perf_ratio'.",
+        _description=r"(float) Annual Coefficient of Performance (COP) of the space-heating system, not of this water "
+        "heater. This water heater takes its heat from the building, so the space-heating system has to replace it. "
+        "Defined as: energy-out/energy-in. If blank, it is the inverse of the 'total_system_perf_ratio'.",
         _type_hint=Component.NewFloatHint(),
+        _meaning="space-heating system",
     ),
     5: ComponentInput(
         _name="total_system_perf_ratio",
-        _description=r"(float) Total annual system performance ratio of heat generator. Inverse of the COP. "
-        "Defined as: energy-in/energy-out. If blank, it is calculated from the 'annual_COP'. "
-        "If both are input, they have to agree.",
+        _description=r"(float) Total annual system performance ratio of the space-heating system, not of this water "
+        "heater. Inverse of the COP. Defined as: energy-in/energy-out. If blank, it is calculated from the "
+        "'annual_COP'. If both are input, they have to agree.",
         _type_hint=Component.NewFloatHint(),
         _former_names=("annual_system_perf_ratio",),
+        _meaning="space-heating system",
     ),
     6: ComponentInput(
         _name="annual_energy_factor",
-        _description=r"(float) Annual energy-factor (EF) of the heat pump.",
+        _description=r"(float) Rated energy factor (EF) of this heat pump water heater.",
         _type_hint=Component.NewFloatHint(),
     ),
 }

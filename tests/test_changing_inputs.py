@@ -60,6 +60,8 @@ GH_IO = {
 # -- Saved files hold these texts. To change one, add the old '<name> (<meaning>)' to the '_former_names' of the input.
 MEANINGS = {
     ("Create SHW Heater", "fuel"): {"gas/oil boiler": ["2"], "wood boiler": ["3"]},
+    ("Create SHW Heater", "annual_COP"): {"water heater": ["5"], "space-heating system": ["7"]},
+    ("Create SHW Heater", "total_system_perf_ratio"): {"water heater": ["5"], "space-heating system": ["7"]},
     ("PHI Certification", "_building_use_type"): {"PHPP 9": ["9"], "PHPP 10": ["10"]},
     ("PHI Certification", "_primary_energy_type"): {"PHPP 9": ["9"], "PHPP 10": ["10"]},
     ("Create PH Equipment", "reference_energy_norm"): {
