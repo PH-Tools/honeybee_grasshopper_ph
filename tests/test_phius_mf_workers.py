@@ -4,6 +4,7 @@
 https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/190
 https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/192
 https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/194
+https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/196
 https://github.com/PH-Tools/honeybee_ph/issues/282
 """
 
@@ -205,6 +206,48 @@ def test_set_residential_loads_stops_on_a_room_without_people(fake_igh):
 
     with pytest.raises(ValueError, match="no 'People' property assigned to room: 'Corridor'"):
         GHCompo_SetPhiusMFResidentialRoomLoads(fake_igh, [], 100.0, 50.0, 0.0, 0.0, rooms).run()
+
+
+def test_set_residential_loads_names_the_rooms_that_are_not_dwellings(fake_igh):
+    rooms = _dwellings() + [_room("Office"), _room("Lobby")]
+
+    GHCompo_SetPhiusMFResidentialRoomLoads(fake_igh, [], 100.0, 50.0, 0.0, 0.0, rooms).run()
+
+    (msg,) = fake_igh.warnings
+    assert "not a dwelling: 'Office', 'Lobby'." in msg and "'Set Dwelling'" in msg and "Apt_" not in msg
+    assert fake_igh.errors == []
+
+
+def test_set_residential_loads_does_not_stop_when_no_room_is_a_dwelling(fake_igh):
+    """A file in which 'Set Dwelling' was never used gets the same loads as before the warning."""
+    rooms = GHCompo_SetPhiusMFResidentialRoomLoads(
+        fake_igh, [], 100.0, 50.0, 0.0, 0.0, [_room("Apt_1"), _room("Apt_2")]
+    ).run()
+
+    (msg,) = fake_igh.warnings
+    assert "'Apt_1', 'Apt_2'" in msg
+    assert [room.display_name for room in rooms] == ["Apt_1", "Apt_2"]
+    for room in rooms:
+        equipment = [load.properties.ph.ph_equipment for load in room.properties.energy.process_loads]
+        assert sorted(type(e).__name__ for e in equipment[:5]) == [
+            "PhClothesDryer",
+            "PhClothesWasher",
+            "PhCooktop",
+            "PhDishwasher",
+            "PhFridgeFreezer",
+        ]
+        assert [(e.comment, e.energy_demand) for e in equipment[5:]] == [
+            ("MEL_Dwelling", 50.0),
+            ("LIGHTS_Int_Dwelling", 25.0),
+            ("LIGHTS_Ext_Dwelling", 0.0),
+            ("LIGHTS_Garage", 0.0),
+        ]
+
+
+def test_set_residential_loads_gives_no_warning_when_all_rooms_are_dwellings(fake_igh):
+    GHCompo_SetPhiusMFResidentialRoomLoads(fake_igh, [], 100.0, 50.0, 0.0, 0.0, _dwellings()).run()
+
+    assert fake_igh.warnings + fake_igh.errors == []
 
 
 def test_each_dwelling_is_counted_once_and_a_room_without_people_is_not_counted():
