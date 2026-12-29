@@ -183,19 +183,28 @@ class IntegerPositiveValueOrZero(Validated):
 class Selection(Validated):
     """The number of one of the 'options' (["1-On-Site", "2-Off-Site"]), given as '1', '1.0' or '1-On-Site'.
 
-    Any other input is refused. A missing or blank input gives the 'default'.
+    Any other number is refused, and so is a number with the name of another option ('1-Off-Site').
+    A missing or blank input gives the 'default'.
     """
+
+    @staticmethod
+    def _split(_text):
+        # type: (Any) -> tuple[str, str]
+        """Return the number, and the name in lower case with only its letters and digits."""
+        number, _, name = str(_text).partition("-")
+        return number.strip(), "".join(c for c in name.lower() if c.isalnum())
 
     def validate(self, name, new_value, old_value):
         # -- Grasshopper passes a null item on as the text 'None'. 0 is not blank: it is not an option.
         if new_value is None or str(new_value).strip().lower() in ("", "none"):
             return self.default
 
-        number_text = str(new_value).split("-")[0].strip()
-        for option in self.options:
-            number = int(option.split("-")[0])
-            if number_text in (str(number), str(float(number))):
-                return number
+        input_number, input_name = self._split(new_value)
+        options = [self._split(option) for option in self.options]
+        with_number = [number for number, _ in options if input_number in (number, number + ".0")]
+        with_name = [number for number, option_name in options if input_name == option_name]
+        if with_number and with_name in ([], with_number):
+            return int(with_number[0])
 
         raise ValueError(
             "Error: input '{}' for '{}' is not supported. Please input one of:\n{}".format(

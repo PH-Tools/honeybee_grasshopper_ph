@@ -46,6 +46,7 @@ def _hbjson_choices(igh, *choices) -> list:
         ((2.0, None, 2.0), [2, None, 2]),
         (("2", None, "3"), [2, None, 3]),
         (("2.0", None, "4 - RECs"), [2, None, 4]),
+        (("1-onsite", "2-calculator", None), [1, 2, None]),
     ],
 )
 def test_each_option_reaches_the_hbjson(fake_igh, choices, expected):
@@ -84,6 +85,14 @@ def test_an_unknown_option_lists_the_valid_ones(fake_igh, value):
         _pv(fake_igh, value)
     with pytest.raises(ValueError, match=r"'onsite_utilization_' is(.|\n)*1-User Defined\n2-PV Utilization Calculator"):
         _pv(fake_igh, None, value)
+
+
+@pytest.mark.parametrize(
+    "choices", [("1-Off-Site",), ("2-on site",), (None, "1-PV Utilization Calculator"), (2, None, "2-RECs")]
+)
+def test_a_number_with_the_name_of_another_option_is_refused(fake_igh, choices):
+    with pytest.raises(ValueError, match="is not supported"):
+        _pv(fake_igh, *choices)
 
 
 def test_an_unknown_offsite_utilization_lists_the_valid_ones(fake_igh):
