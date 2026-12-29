@@ -601,6 +601,7 @@ def handle_inputs(IGH, _input_objects, _input_name, _branch_num=0):
 # -- the name of each node with its canvas label when it loads a file.
 
 _RECORD = re.compile(r"\[connected (\w+): (.*)\]$")
+_UNKNOWN = "?"  # -- In a record: the connection was made for one of several inputs, and it is not known which
 
 
 def _is_blank_label(_label):
@@ -653,8 +654,8 @@ def _assign_connections(_node, _input_item):
         new = [connection for connection in connections if connection not in labels]
         left = [label for connection, label in recorded if connection not in connections]
         if len(new) != len(left):
-            # -- Some sources were not copied. Do not guess: use no value that can belong to another input.
-            left = ([label for label in left if label not in input_labels] or left)[:1] * len(new)
+            # -- Some sources were not copied. Do not guess: if the inputs differ, use no value until it is connected again.
+            left = (left[:1] if len(set(left)) == 1 else [_UNKNOWN] if left else []) * len(new)
         labels.update(zip(new, left))
 
     # -- After a load, the name can be a label which the user edited. Keep the record readable.
@@ -729,8 +730,10 @@ def setup_component_inputs(IGH, _input_dict, _start_i=1, _end_i=20):
             else:
                 remedy = "disconnect all the wires and connect again the ones it needs"
             IGH.warning(
-                "The value on '{0}' is not used. It was set for '{1}', before the type changed. "
-                "To use it for '{0}', {2}.".format(label, other_name, remedy)
+                "The value on '{0}' is not used. It was set for {1}, before the type changed. "
+                "To use it for '{0}', {2}.".format(
+                    label, "another input" if other_name == _UNKNOWN else "'{}'".format(other_name), remedy
+                )
             )
 
     return None

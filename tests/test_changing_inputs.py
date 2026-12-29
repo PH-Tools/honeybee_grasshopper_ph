@@ -362,12 +362,17 @@ def test_each_wire_of_a_copy_keeps_its_input(mixed, type_, input_name, kept, val
     assert len(mixed.warnings) == (0 if belongs else 1)
 
 
-def test_a_copy_without_all_its_wires_does_not_guess(mixed):
+@pytest.mark.parametrize("kept", [0, 1])
+def test_a_copy_without_all_its_wires_does_not_guess(mixed, kept):
     mixed.copy()
-    mixed.nodes[6].Sources = [mixed.nodes[6].Sources[1]]  # -- Pasted in another file, one source was not copied
+    mixed.nodes[6].Sources = [mixed.nodes[6].Sources[kept]]  # -- Pasted in another file, one source was not copied
 
-    assert mixed.solve("2")["effic_at_30_perc_load"] is None
-    assert len(mixed.warnings) == 1
+    for type_, input_name in [("2", "effic_at_30_perc_load"), ("6", "ambient_temp_1"), ("2", "effic_at_30_perc_load")]:
+        assert mixed.solve(type_)[input_name] is None
+        assert "It was set for another input" in mixed.warnings[0]
+
+    mixed.nodes[6].connect("0.9")
+    assert mixed.solve("2")["effic_at_30_perc_load"] == 0.9
 
 
 # ---------------------------------------------------------------------------------------------------------------------
