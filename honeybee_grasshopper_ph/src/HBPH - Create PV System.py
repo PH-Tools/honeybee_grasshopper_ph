@@ -33,7 +33,7 @@ EM December 29, 2026
         
         _annual_kWh: (float) The total annual PV System yield in kWh
         
-        _array_size: (float) Optional total area of the PV Array
+        _array_size: (float) Optional. The total capacity of the PV Array, in kW.
         
         _utilization_factor: (float) 0.0-1.0. The part of the yield which is used on-site. Not used
             with the PV utilization calculator, which finds it.
@@ -55,7 +55,7 @@ EM December 29, 2026
         
     Returns:
         pv_system_: The new HBPH PV System which can be added to one or more
-            Honeybee-Rooms using the "HBPH - Add Renewable Energy Systems" component.
+            Honeybee-Rooms using the "HBPH - Add Renewable Energy Devices" component.
 """
 
 import scriptcontext as sc
