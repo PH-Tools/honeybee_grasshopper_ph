@@ -27,7 +27,7 @@ any components to the HB-Energy model. If you need to model mechancial equipment
 / OpenStudio simulation then you must also use the Honeybee-Energy / IronBug components to setup
 those devices separate from the inputs defined on the component here.
 -
-EM April 19, 2024
+EM December 29, 2026
     Args:
         _display_name: (str): The display name for the PV-System.
         
@@ -35,7 +35,23 @@ EM April 19, 2024
         
         _array_size: (float) Optional total area of the PV Array
         
-        _utilization_factor: (float) 0.0-1.0
+        _utilization_factor: (float) 0.0-1.0. The part of the yield which is used on-site. Not used
+            with the PV utilization calculator, which finds it.
+        
+        location_: (str) Optional. Where the array is. Input either -
+            1-On-Site
+            2-Off-Site
+        
+        onsite_utilization_: (str) Optional. How the utilization of an on-site array is found. Input either -
+            1-User Defined (uses the _utilization_factor)
+            2-PV Utilization Calculator
+            If nothing is connected, the METr export uses 1 and the WUFI-Passive export uses 2.
+        
+        offsite_utilization_: (str) Optional. The kind of off-site array. Input either -
+            1-Directly Owned
+            2-Community
+            3-Virtual Power Purchase Agreement
+            4-RECs
         
     Returns:
         pv_system_: The new HBPH PV System which can be added to one or more
@@ -84,6 +100,9 @@ gh_compo_interface = gh_compo_io.GHCompo_CreatePVDevice(
         _annual_kWh,
         _array_size,
         _utilization_factor,
+        location_,
+        onsite_utilization_,
+        offsite_utilization_,
     )
 pv_system_ = gh_compo_interface.run()
 
