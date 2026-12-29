@@ -3,6 +3,10 @@
 
 https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/169
 https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/173
+
+A component with too few nodes for its type names the inputs it cannot show.
+
+https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/186
 """
 
 from __future__ import annotations
@@ -300,6 +304,41 @@ def test_no_label_names_two_inputs_of_a_component(name):
             names.setdefault(label, set()).add(node.name)
 
     assert not {label: found for label, found in names.items() if len(found) > 1}
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# -- A component placed before Honeybee-PH gave it more nodes: a saved file keeps the old number
+
+
+@pytest.mark.parametrize("gh_io", GH_IO.values(), ids=GH_IO.keys())
+@pytest.mark.parametrize("name", list(COMPONENTS))
+def test_one_warning_names_every_input_without_a_node(name, gh_io):
+    """A blank type has inputs on two components: it is type 1 of Create SHW Heater, and PHPP 9 of PHI Certification."""
+    get_inputs, types, start = COMPONENTS[name]
+    for type_, count in itertools.product([None] + list(types), range(start, node_count(name) + 1)):
+        canvas = Canvas(name, gh_io)
+        del canvas.nodes[count:]
+        canvas.solve(type_)
+
+        inputs = [node for i, node in sorted(get_inputs(type_).items()) if i >= count and is_input(node.name)]
+        missing = ", ".join("'{}'".format(node.nickname or node.name) for node in inputs)
+        case = "type {} with {} nodes".format(type_, count)
+        assert len(canvas.warnings) == (1 if missing else 0), case
+        assert not missing or "Not shown: {}. ".format(missing) in canvas.warnings[0], case
+
+
+@pytest.mark.parametrize("gh_io", GH_IO.values(), ids=GH_IO.keys())
+def test_the_dryer_of_an_older_file_says_what_to_do(gh_io):
+    """Create PH Equipment had 14 nodes up to v2.2.1, one too few for the clothes dryer."""
+    canvas = Canvas("Create PH Equipment", gh_io)
+    del canvas.nodes[14:]
+
+    canvas.solve("3")
+    (warning,) = canvas.warnings
+    assert "'field_utilization_factor'" in warning and "Replace it with a new one from the toolbar" in warning
+
+    canvas.solve(None)
+    assert canvas.warnings == []
 
 
 # ---------------------------------------------------------------------------------------------------------------------
