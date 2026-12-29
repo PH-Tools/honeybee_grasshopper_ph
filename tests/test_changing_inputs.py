@@ -369,6 +369,24 @@ def test_a_copy_keeps_the_meaning(boiler):
     assert boiler.solve("2")["fuel"] == 2.0
 
 
+@pytest.mark.parametrize("gh_io", GH_IO.values(), ids=GH_IO.keys())
+def test_a_help_text_that_looks_like_the_record_changes_nothing(gh_io):
+    canvas = Canvas("Create SHW Heater", gh_io)
+    canvas.get_inputs = lambda type_: {4: gh_io.ComponentInput("fuel", "See [input: example] here.", _meaning=type_)}
+    canvas.solve("oil")
+    canvas.node("fuel").connect("2")
+
+    assert canvas.solve("oil")["fuel"] == 2.0
+    assert canvas.solve("wood")["fuel"] is None
+
+
+@pytest.mark.parametrize("meaning", ["oil; grade 2", "oil [2]", "oil\n2"])
+@pytest.mark.parametrize("gh_io", GH_IO.values(), ids=GH_IO.keys())
+def test_a_meaning_that_would_break_the_record_is_refused(gh_io, meaning):
+    with pytest.raises(ValueError, match="cannot contain"):
+        gh_io.ComponentInput("fuel", _meaning=meaning)
+
+
 @pytest.mark.parametrize("given, other", [(9, 10), (10, 9)])
 @pytest.mark.parametrize("name", ["_certification_type", "_certification_class"])
 def test_a_certification_code_of_the_other_phpp_version_is_refused(fake_igh, name, given, other):

@@ -536,7 +536,10 @@ class ComponentInput:
         self.nickname = _nickname  # Canvas label; 'name' stays the value-lookup key
         self.former_names = _former_names  # Labels in older versions, so that saved files keep their connections
         # -- What a value means, if that changes with the type while the name stays: 'wood boiler' for a 'fuel' code.
-        # -- Saved files hold this text. To change it, add the old '<name> (<meaning>)' to the 'former_names'.
+        # -- Give one to the input of every type, or to none: a connection without a meaning is from an older file, and
+        # -- is used for any. Saved files hold this text. To change it, add '<name> (<old meaning>)' to the 'former_names'.
+        if _meaning and re.search(r"[\[\];\n]", _meaning):
+            raise ValueError("The meaning '{}' of '{}' cannot contain [ ] ; or a new line.".format(_meaning, _name))
         self.meaning = _meaning
 
     def __str__(self):
@@ -609,7 +612,7 @@ def handle_inputs(IGH, _input_objects, _input_name, _branch_num=0):
 # --
 # --     [input: fuel (wood boiler)]
 
-_CURRENT = re.compile(r"\[input: ([^\]]*)\]")
+_CURRENT = re.compile(r"\[input: ([^\[\]]*)\]\s*(?:\[connected .*\])?$")
 _RECORD = re.compile(r"\[connected (\w+): (.*)\]$")
 _UNKNOWN = "?"  # -- In a record: the connection was made for one of several inputs, and it is not known which
 
