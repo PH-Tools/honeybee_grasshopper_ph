@@ -26,7 +26,7 @@ except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph_rhino:\n\t{}".format(e))
 
 try:
-    from honeybee_ph_rhino.gh_compo_io.program._get_room_data import room_is_dwelling
+    from honeybee_ph_rhino.gh_compo_io.program._get_room_data import get_rooms_without_spaces, room_is_dwelling
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph_rhino:\n\t{}".format(e))
 
@@ -45,15 +45,6 @@ def stories_error(_hb_rooms):
             return False
     except AttributeError:
         return True
-
-
-def spaces_error(_hb_rooms):
-    # type: (list[Room]) -> Room | None
-    """Returns any Honeybee Room which does not have PH-Spaces."""
-    for rm in _hb_rooms:
-        if len(rm.properties.ph.spaces) == 0:  # type: ignore
-            return rm
-    return None
 
 
 def check_for_rooms_without_people(_hb_rooms, _IGH):
@@ -76,13 +67,13 @@ def check_for_rooms_without_people(_hb_rooms, _IGH):
 
 
 def check_res_room_inputs(_hb_rooms, _IGH):
-    # type: (list[Room], gh_io.IGH) -> None
-    """Validate the input Honeybee-Rooms."""
+    # type: (list[Room], gh_io.IGH) -> bool
+    """Validate the input Honeybee-Rooms. Returns False if the loads cannot be calculated."""
     if not _hb_rooms:
         msg = "Warning: No Residential HB-Rooms found?"
         print(msg)
         _IGH.warning(msg)
-        return
+        return True
 
     # -- Check the HBE-Stories
     if stories_error(_hb_rooms):
@@ -98,16 +89,19 @@ def check_res_room_inputs(_hb_rooms, _IGH):
     else:
         print("{} Stories found".format(len({rm.story for rm in _hb_rooms})))
 
-    # -- Check that al the rooms have "PH-Spaces"
-    rm_with_error = spaces_error(_hb_rooms)
-    if rm_with_error:
+    # -- Check that all the rooms have "PH-Spaces"
+    names = [rm.display_name for rm in get_rooms_without_spaces(_hb_rooms)]
+    if names:
         msg = (
             "Error: There are no PH-Spaces assigned to room: '{}'. Please be sure to assign the "
             "PH-Spaces before using this component. Use the HB-PH 'Create Spaces' and 'Add Spaces' "
-            "components in order to add Spaces to all the Honeybee-Rooms.".format(rm_with_error.display_name)
+            "components in order to add Spaces to all the residential Honeybee-Rooms.".format("', '".join(names))
         )
         print(msg)
         _IGH.error(msg)
+        return False
+
+    return True
 
 
 def sort_rooms_by_story(_hb_rooms):
@@ -217,7 +211,9 @@ class GHCompo_GetPhiusMFResidentialLoadData(object):
 
         # -- Check the inputs for errors, display warnings
         check_for_rooms_without_people(self.hb_rooms, self.IGH)
-        check_res_room_inputs(hb_res_rooms_, self.IGH)
+        if not check_res_room_inputs(hb_res_rooms_, self.IGH):
+            # -- An error on the component does not stop its outputs, so do not output any partial totals.
+            return [], [], 0, 0, 0, 0, []
 
         # ---------------------------------------------------------------------
         phius_stories = create_phius_stories(hb_res_rooms_, self.IGH.get_rhino_areas_unit_name())
