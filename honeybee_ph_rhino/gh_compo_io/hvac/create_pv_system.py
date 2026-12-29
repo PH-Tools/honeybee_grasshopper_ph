@@ -11,7 +11,7 @@ except ImportError:
     pass  # IronPython 2.7
 
 try:
-    from ph_units import parser
+    from ph_units import converter, parser
 except ImportError as e:
     raise ImportError("\nFailed to import ph_units:\n\t{}".format(e))
 
@@ -28,6 +28,18 @@ except ImportError as e:
 
 # -- PV array identifiers derive from this namespace and the component's solve key.
 _PV_ID_NAMESPACE = UUID("afac3735-eb51-4dd1-a60d-6446414d53d1")
+
+
+def _power_as_kw(_array_size):
+    # type: (Any) -> Any
+    """Return an array size in a unit of power ("6500 W") as a number in kW, and any other size as it is."""
+    value, units = parser.parse_input(str(_array_size))
+    if not (value and units):
+        return _array_size
+    try:
+        return converter.convert(value, units, "KW")
+    except Exception:
+        return _array_size  # -- An area, or not a unit: UnitM2 converts it or refuses it
 
 
 class GHCompo_CreatePVDevice(object):
@@ -61,8 +73,8 @@ class GHCompo_CreatePVDevice(object):
         self.IGH = _IGH
         self.display_name = _display_name or "__unnamed_pv_system__"
         self.annual_yield = _annual_yield
-        self.array_size_input = _array_size
-        self.array_size = _array_size
+        self.array_size_input = _power_as_kw(_array_size)
+        self.array_size = self.array_size_input
         self.utilization_factor_input = _utilization_factor
         self.utilization_factor = _utilization_factor
         self.location_type = _location
@@ -71,7 +83,7 @@ class GHCompo_CreatePVDevice(object):
 
     def check_array_size_units(self):
         # type: () -> None
-        """Say how the array size is read; warn when it was given with units (an area is never a capacity)."""
+        """Say how the array size is read; warn when it was given as an area (never a capacity)."""
         if self.array_size_input is None:
             return
         _, units = parser.parse_input(str(self.array_size_input))
@@ -82,9 +94,9 @@ class GHCompo_CreatePVDevice(object):
             )
         else:
             self.IGH.warning(
-                "_array_size was given with units ({!r}), so it was converted as an area and {} is stored. "
+                "_array_size was given as an area ({!r}), and {} is stored. "
                 "Honeybee-PH and the exporters read array_size as the array's capacity (kW), not its area: "
-                "give the capacity as a number without units.".format(str(self.array_size_input), self.array_size)
+                "give the capacity in kW.".format(str(self.array_size_input), self.array_size)
             )
 
     def check_choices(self):

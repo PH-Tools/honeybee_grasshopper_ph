@@ -124,12 +124,18 @@ def test_adding_the_same_array_again_changes_nothing(fake_igh):
     assert len(_arrays(rooms[0])) == 1
 
 
-def test_a_bare_array_size_is_kept_and_one_given_with_units_is_flagged(fake_igh):
+def test_a_bare_array_size_is_kept_and_an_area_is_flagged(fake_igh):
     assert _pv(fake_igh, size=6.5).array_size == 6.5
     assert fake_igh.warnings == [] and "capacity (kW), not its area" in fake_igh.remarks[0]
 
-    _pv(fake_igh, size="40 m2")
+    assert _pv(fake_igh, size="40 m2").array_size == 40
     assert len(fake_igh.warnings) == 1 and "capacity (kW), not its area" in fake_igh.warnings[0]
+
+
+@pytest.mark.parametrize("size, kw", [("10 kW", 10.0), ("6500 W", 6.5)])
+def test_an_array_size_in_a_unit_of_power_is_stored_in_kw(fake_igh, size, kw):
+    assert _pv(fake_igh, size=size).array_size == pytest.approx(kw)
+    assert fake_igh.warnings == []
 
 
 def test_a_saved_positional_call_still_runs(fake_igh):
