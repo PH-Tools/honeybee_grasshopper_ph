@@ -590,14 +590,15 @@ def handle_inputs(IGH, _input_objects, _input_name, _branch_num=0):
 
 # ---------------------------------------------------------------------------------------------------------------------
 # -- When the type changes, a node can become a different input while its wire stays on it. That value must not be used
-# -- as the new input. A connection belongs to the label the node had when the user made it. The label itself is the
-# -- memory of that, until it changes under a connection. From then on the node's description ends with a record:
+# -- as the new input. A connection belongs to the input the node was when the user made it. The name of the node is the
+# -- memory of that, until the node changes under a connection. From then on its description ends with a record of every
+# -- connection and its input:
 # --
-# --     [connected 1a2b3c4d: 9f8e7d6c=pipe_material]
+# --     [connected 1a2b3c4d: 9f8e7d6c=pipe_material; 5e6f7a8b=fixture_effectiveness]
 # --
-# -- '1a2b3c4d' is the ID of the node, and '9f8e7d6c' the connection. The record is in the description because Grasshopper
-# -- saves it in the file and copies it with the component. The label is used, not the name, because Rhino 8 replaces the
-# -- name of each node with its label when it loads a file.
+# -- '1a2b3c4d' is the ID of the node, and '9f8e7d6c' a connection. The record is in the description because Grasshopper
+# -- saves it in the file and copies it with the component. Names are compared with labels too, because Rhino 8 replaces
+# -- the name of each node with its canvas label when it loads a file.
 
 _RECORD = re.compile(r"\[connected (\w+): (.*)\]$")
 
@@ -638,43 +639,45 @@ def _get_connections(_node):
     return (wires, typed) if wires else (typed, [])
 
 
-def _find_connections_to_other_inputs(_node, _input_item):
+def _assign_connections(_node, _input_item):
     # type: (Any, ComponentInput) -> List[Tuple[str, str]]
-    """Return the (connection, label) pairs made for another input than the one the node is about to become."""
+    """Return the node's connections, each with the input it was made for. The node is about to become '_input_item'."""
     input_labels = _get_labels(_input_item)
     node_id, recorded = _read_record(_node)
     labels = dict(recorded)
     current, replaced = _get_connections(_node)
     connections = current + replaced
-    # -- In a copy of a component, the copied sources have new IDs. They take the labels which are left.
-    is_copy = node_id is not None and node_id != _short_id(_node)
-    left = [label for connection, label in recorded if connection not in connections] if is_copy else []
 
-    others = []
+    if node_id is not None and node_id != _short_id(_node):
+        # -- A copy of a component. The sources copied with it have new IDs, in the same order.
+        new = [connection for connection in connections if connection not in labels]
+        left = [label for connection, label in recorded if connection not in connections]
+        if len(new) != len(left):
+            # -- Some sources were not copied. Do not guess: use no value that can belong to another input.
+            left = ([label for label in left if label not in input_labels] or left)[:1] * len(new)
+        labels.update(zip(new, left))
+
+    # -- After a load, the name can be a label which the user edited. Keep the record readable.
+    name = " ".join(str(_node.Name).replace(";", ",").split())
+    assigned = []
     for connection in connections:
-        if connection in labels:
-            label = labels[connection]
-        elif left:
-            label = left.pop(0)
-        elif _node.Name in input_labels:
-            continue  # -- Only the label was edited on the canvas
-        else:
-            # -- A label can be edited on the canvas, so keep the record readable
-            label = " ".join(str(_node.NickName).replace(";", ",").split())
-        if not _is_blank_label(label) and label not in input_labels:
-            others.append((connection, label))
-    return others
+        label = labels.get(connection, name)
+        # -- A connection made while the node was no input ("-") belongs to the first input the node becomes.
+        is_this_input = label in input_labels or _is_blank_label(label)
+        assigned.append((connection, _input_item.name if is_this_input else label))
+    return assigned
 
 
-def _get_label_of_unused_value(_node):
+def _get_name_of_unused_value(_node):
     # type: (Any) -> Optional[str]
-    """Return the label of the input the node's value was connected to, if that is another input. If not, None."""
-    labels = dict(_read_record(_node)[1])
-    if not labels:
+    """Return the name of the input the node's value was connected to, if that is another input. If not, None."""
+    names = dict(_read_record(_node)[1])
+    if not names:
         return None
     for connection in _get_connections(_node)[0]:
-        if connection in labels:
-            return labels[connection]
+        name = names.get(connection, _node.Name)
+        if name != _node.Name:
+            return name
     return None
 
 
@@ -707,21 +710,27 @@ def setup_component_inputs(IGH, _input_dict, _start_i=1, _end_i=20):
             break
 
         label = _get_labels(input_item)[0]
-        others = _find_connections_to_other_inputs(input_node, input_item)
+        connections = _assign_connections(input_node, input_item)
         input_node.NickName = label
         input_node.Name = input_item.name
         input_node.Description = input_item.description
-        if others:
-            record = "; ".join("{}={}".format(*pair) for pair in others)
+        if any(name != input_item.name for _, name in connections):
+            record = "; ".join("{}={}".format(*pair) for pair in connections)
             input_node.Description += "\n\n[connected {}: {}]".format(_short_id(input_node), record)
         input_node.Access = IGH.Grasshopper.Kernel.GH_ParamAccess(input_item.access)
         input_node.TypeHint = input_item.type_hint
 
-        other_label = _get_label_of_unused_value(input_node)
-        if other_label and not _is_blank_label(label):
+        other_name = _get_name_of_unused_value(input_node)
+        if other_name and not _is_blank_label(label):
+            if not len(input_node.Sources):
+                remedy = "clear the value and set it again"
+            elif len(input_node.Sources) == 1:
+                remedy = "disconnect the wire and connect it again"
+            else:
+                remedy = "disconnect all the wires and connect again the ones it needs"
             IGH.warning(
-                "The value on '{0}' is not used. It was connected to '{1}', before the type changed. To use it for "
-                "'{0}', disconnect it and connect it again.".format(label, other_label)
+                "The value on '{0}' is not used. It was set for '{1}', before the type changed. "
+                "To use it for '{0}', {2}.".format(label, other_name, remedy)
             )
 
     return None
@@ -764,7 +773,7 @@ def get_component_input_values(ghenv):
     """
     inputs = {}
     for _input in ghenv.Component.Params.Input:
-        is_unused = _get_label_of_unused_value(_input) is not None
+        is_unused = _get_name_of_unused_value(_input) is not None
         try:
             # Cast from GH_Goo to a normal PH-List
             try:

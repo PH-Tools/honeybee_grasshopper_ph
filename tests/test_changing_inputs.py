@@ -192,9 +192,7 @@ def test_a_value_is_only_used_for_the_input_it_was_connected_to(name, between):
                     assert values[label] in (0.5, [0.5]) and not canvas.warnings, case
                 elif is_input(label):
                     assert nothing(values[label]), case
-                    assert (
-                        len(canvas.warnings) == 1 and (before[i].nickname or before[i].name) in canvas.warnings[0]
-                    ), case
+                    assert len(canvas.warnings) == 1 and before[i].name in canvas.warnings[0], case
                 else:
                     assert not canvas.warnings, case
                 used = [n for n, value in values.items() if is_input(n) and not nothing(value)]
@@ -231,7 +229,21 @@ def switched(request):
 
 def test_the_warning_names_both_inputs_and_the_way_out(switched):
     (warning,) = switched.warnings
-    assert "'ambient_temp_1'" in warning and "'effic_at_30_perc_load'" in warning and "connect it again" in warning
+    assert "'ambient_temp_1'" in warning and "'effic_at_30_perc_load'" in warning and "disconnect the wire" in warning
+
+
+def test_the_warning_fits_what_is_on_the_node(switched):
+    node = switched.node("ambient_temp_1")
+    node.Sources.append(source("7"))
+    switched.solve("6")
+    assert "disconnect all the wires" in switched.warnings[0]
+
+    switched.solve("2")
+    node.Sources = []
+    node.set_value("0.9")
+    switched.solve("2")
+    switched.solve("6")
+    assert "clear the value" in switched.warnings[0]
 
 
 def test_changing_the_type_back_uses_the_value_again(switched):
@@ -306,19 +318,56 @@ def test_a_value_set_on_the_node_itself_follows_the_same_rule(switched):
     assert switched.solve("6")["ambient_temp_2"] == -5.0
 
 
-def test_a_label_edited_on_the_canvas_changes_nothing_until_the_type_does():
+@pytest.mark.parametrize("edited", ["part load; new\n=x]", "ambient_temp_1"])
+def test_a_label_edited_on_the_canvas_changes_nothing(edited):
     canvas = Canvas("Create SHW Heater")
     canvas.solve("2")
     canvas.node("effic_at_30_perc_load").connect("0.95")
     canvas.solve("2")
-    canvas.nodes[6].NickName = "part load; new\n=x]"
+    canvas.nodes[6].NickName = edited
     assert canvas.solve("2")["effic_at_30_perc_load"] == 0.95
 
-    canvas.nodes[6].NickName = "part load; new\n=x]"
+    canvas.nodes[6].NickName = edited
 
     for _ in range(2):
         assert canvas.solve("6")["ambient_temp_1"] is None
-        assert "'part load, new =x]'" in canvas.warnings[0]
+        assert "'effic_at_30_perc_load'" in canvas.warnings[0]
+    assert canvas.solve("2")["effic_at_30_perc_load"] == 0.95
+
+
+@pytest.fixture(params=GH_IO.values(), ids=GH_IO.keys())
+def mixed(request):
+    """A heater node with a wire for a boiler and a wire for a heat pump, on the boiler."""
+    canvas = Canvas("Create SHW Heater", request.param)
+    canvas.solve("2")
+    canvas.nodes[6].connect("0.95")
+    canvas.solve("2")
+    canvas.solve("6")
+    canvas.nodes[6].Sources.append(source("7"))
+    canvas.solve("6")
+    canvas.solve("2")
+    return canvas
+
+
+@pytest.mark.parametrize("type_, input_name", [("2", "effic_at_30_perc_load"), ("6", "ambient_temp_1")])
+@pytest.mark.parametrize("kept, value", [(0, 0.95), (1, 7.0)])
+def test_each_wire_of_a_copy_keeps_its_input(mixed, type_, input_name, kept, value):
+    mixed.copy()
+    assert mixed.solve("2")["effic_at_30_perc_load"] is None
+
+    mixed.nodes[6].Sources = [mixed.nodes[6].Sources[kept]]
+
+    belongs = kept == ["2", "6"].index(type_)
+    assert mixed.solve(type_)[input_name] == (value if belongs else None)
+    assert len(mixed.warnings) == (0 if belongs else 1)
+
+
+def test_a_copy_without_all_its_wires_does_not_guess(mixed):
+    mixed.copy()
+    mixed.nodes[6].Sources = [mixed.nodes[6].Sources[1]]  # -- Pasted in another file, one source was not copied
+
+    assert mixed.solve("2")["effic_at_30_perc_load"] is None
+    assert len(mixed.warnings) == 1
 
 
 # ---------------------------------------------------------------------------------------------------------------------
