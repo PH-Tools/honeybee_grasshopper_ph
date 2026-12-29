@@ -1,11 +1,13 @@
 # -*- coding: utf-8 -*-
-"""The Phius Multi-Family 'Get' components take HB Rooms without a 'People' load.
+"""The Phius Multi-Family components take HB Rooms without a 'People' load.
 
 https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/190
+https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/192
 """
 
 from __future__ import annotations
 
+import pytest
 from honeybee.room import Room
 from honeybee_energy.lib.programtypes import office_program
 from honeybee_energy_ph.properties.load.people import PhDwellings
@@ -13,8 +15,11 @@ from honeybee_ph.space import Space, SpaceFloor, SpaceFloorSegment, SpaceVolume
 from ladybug_geometry.geometry3d.face import Face3D
 from ladybug_geometry.geometry3d.pointvector import Point3D
 
+from honeybee_ph_rhino.gh_compo_io.program._get_room_data import get_num_dwellings
 from honeybee_ph_rhino.gh_compo_io.program.get_phius_mf_nonres_data import GHCompo_GetPhiusMFNonResidentialLoadData
 from honeybee_ph_rhino.gh_compo_io.program.get_phius_mf_res_data import GHCompo_GetPhiusMFResidentialLoadData
+from honeybee_ph_rhino.gh_compo_io.program.set_phius_mf_nonres import GHCompo_SetPhiusMFNonResidentialRoomLoads
+from honeybee_ph_rhino.gh_compo_io.program.set_phius_mf_res import GHCompo_SetPhiusMFResidentialRoomLoads
 
 
 def _add_space(room: Room) -> None:
@@ -89,3 +94,32 @@ def test_non_residential_counts_a_room_without_people(fake_igh):
     assert result[-1] == [corridor]
     assert result[:-1] == expected[:-1]
     assert result[3] > 0 and result[4] > 0
+
+
+def test_set_non_residential_loads_on_a_room_without_people(fake_igh):
+    corridor = _room("Corridor", people=False)
+
+    (room,) = GHCompo_SetPhiusMFNonResidentialRoomLoads(fake_igh, [], 100.0, 50.0, [corridor]).run()
+
+    equipment = [load.properties.ph.ph_equipment for load in room.properties.energy.process_loads]
+    assert sorted((e.comment, e.energy_demand) for e in equipment) == [("LIGHTS_Int_Comm", 50.0), ("MEL_Comm", 100.0)]
+    assert room.properties.energy.people is None
+
+
+def test_set_residential_loads_stops_on_a_room_without_people(fake_igh):
+    """The corridor would take a share of the loads of the apartments."""
+    rooms = _dwellings() + [_room("Corridor", people=False)]
+
+    with pytest.raises(ValueError, match="no 'People' property assigned to room: 'Corridor'"):
+        GHCompo_SetPhiusMFResidentialRoomLoads(fake_igh, [], 100.0, 50.0, 0.0, 0.0, rooms).run()
+
+
+def test_each_dwelling_is_counted_once_and_a_room_without_people_is_not_counted():
+    one_room, bedroom, living = [_room(n, dwelling=True) for n in ("Apt_1", "Apt_2_Bed", "Apt_2_Living")]
+    living.properties.energy.people.properties.ph.dwellings = bedroom.properties.energy.people.properties.ph.dwellings
+    three_units = _room("Apts_3_to_5", dwelling=True)
+    three_units.properties.energy.people.properties.ph.dwellings = PhDwellings(3)
+    rooms = [one_room, bedroom, living, three_units, _room("Office")]
+
+    assert get_num_dwellings(rooms) == 5
+    assert get_num_dwellings(rooms + [_room("Corridor", people=False)]) == 5
