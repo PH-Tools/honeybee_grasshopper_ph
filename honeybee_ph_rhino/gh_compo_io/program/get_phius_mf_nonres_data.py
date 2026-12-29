@@ -14,18 +14,12 @@ except ImportError as e:
     raise ImportError("\nFailed to import honeybee:\n\t{}".format(e))
 
 try:
-    from honeybee_energy.properties.room import RoomEnergyProperties
-except ImportError as e:
-    raise ImportError("\nFailed to import honeybee:\n\t{}".format(e))
-
-try:
     from honeybee_ph.properties.room import RoomPhProperties
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee:\n\t{}".format(e))
 
 try:
     from honeybee_energy_ph.load import phius_mf
-    from honeybee_energy_ph.properties.load.people import PeoplePhProperties
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_energy_ph:\n\t{}".format(e))
 
@@ -34,16 +28,10 @@ try:
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph_rhino:\n\t{}".format(e))
 
-
-# -----------------------------------------------------------------------------
-
-
-def room_is_dwelling(_hb_room):
-    # type: (Room) -> bool
-    """Return True if the Honeybee-Room is a 'dwelling' (residential)?"""
-    hb_room_prop_e = getattr(_hb_room.properties, "energy")  # type: RoomEnergyProperties
-    hb_room_prop_e_prop_ph = getattr(hb_room_prop_e.people.properties, "ph")  # type: PeoplePhProperties
-    return hb_room_prop_e_prop_ph.is_residential
+try:
+    from honeybee_ph_rhino.gh_compo_io.program._get_room_data import room_is_dwelling
+except ImportError as e:
+    raise ImportError("\nFailed to import honeybee_ph_rhino:\n\t{}".format(e))
 
 
 # -----------------------------------------------------------------------------

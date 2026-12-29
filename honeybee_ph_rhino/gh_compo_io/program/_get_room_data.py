@@ -16,6 +16,7 @@ except ImportError as e:
     raise ImportError("\nFailed to import honeybee_energy:\n\t{}".format(e))
 
 try:
+    from honeybee_energy_ph.dwellings import get_dwelling_obj
     from honeybee_energy_ph.properties.load.people import PeoplePhProperties
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_energy_ph:\n\t{}".format(e))
@@ -51,6 +52,16 @@ def get_area_value_in_unit(_IGH, _input, _target_unit):
     else:
         print("Converting: {} {} -> {:.4f} {}".format(input_value, input_unit, new_value, _target_unit))
         return new_value
+
+
+def room_is_dwelling(_hb_room):
+    # type: (Room) -> bool
+    """Return True if the HB-Room is a 'dwelling' (residential).
+
+    A Room without a 'People' load, such as a corridor, is not a dwelling: 'HBPH - Set Dwelling'
+    adds a 'People' load to every Room it is used on.
+    """
+    return get_dwelling_obj(_hb_room) is not None
 
 
 def get_num_dwellings(_hb_rooms):
