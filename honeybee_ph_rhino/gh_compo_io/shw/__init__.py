@@ -3,6 +3,7 @@ from honeybee_ph_rhino.gh_compo_io.shw.create_heater import GHCompo_CreateSHWHea
 from honeybee_ph_rhino.gh_compo_io.shw.create_pipe_branches import GHCompo_CreateSHWBranchPipes
 from honeybee_ph_rhino.gh_compo_io.shw.create_pipe_fixtures import GHCompo_CreateSHWFixturePipes
 from honeybee_ph_rhino.gh_compo_io.shw.create_pipe_trunks import GHCompo_CreateSHWTrunkPipes
+from honeybee_ph_rhino.gh_compo_io.shw.create_piping_method import GHCompo_CreateSHWPipingMethod
 from honeybee_ph_rhino.gh_compo_io.shw.create_recirc_pipes import GHCompo_CreateSHWRecircPipes
 from honeybee_ph_rhino.gh_compo_io.shw.create_system import GHCompo_CreateSHWSystem
 from honeybee_ph_rhino.gh_compo_io.shw.create_tank import GHCompo_CreateSHWTank

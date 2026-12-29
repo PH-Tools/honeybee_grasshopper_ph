@@ -21,7 +21,7 @@ except ImportError as e:
     raise ImportError("\nFailed to import honeybee_energy:\n\t{}".format(e))
 
 try:
-    from honeybee_phhvac import hot_water_devices, hot_water_piping, hot_water_system
+    from honeybee_phhvac import hot_water_devices, hot_water_piping, hot_water_piping_method, hot_water_system
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_energy_ph:\n\t{}".format(e))
 
@@ -55,8 +55,10 @@ class GHCompo_CreateSHWSystem(object):
         distribution_piping,
         _num_tap_points,
         recirc_piping,
+        piping_method=None,
     ):
-        # type: (gh_io.IGH, str, Optional[hot_water_devices.PhHvacHotWaterTank], Optional[hot_water_devices.PhHvacHotWaterTank], Optional[hot_water_devices.PhHvacHotWaterTank], Optional[hot_water_devices.PhHvacHotWaterTank], List, List, Optional[int], List) -> None
+        # type: (gh_io.IGH, str, Optional[hot_water_devices.PhHvacHotWaterTank], Optional[hot_water_devices.PhHvacHotWaterTank], Optional[hot_water_devices.PhHvacHotWaterTank], Optional[hot_water_devices.PhHvacHotWaterTank], List, List, Optional[int], List, Optional[hot_water_piping_method._PhHwPipingMethodBase]) -> None
+        """piping_method is optional, last, so saved canvases that call without it still run."""
         self.IGH = _IGH
         self.display_name = display_name or "SHW System"  # -- The validator's own default is random
         self.tank_1 = tank_1
@@ -67,12 +69,13 @@ class GHCompo_CreateSHWSystem(object):
         self.distribution_piping = distribution_piping
         self.number_tap_points = _num_tap_points
         self.recirc_piping = recirc_piping
+        self.piping_method = piping_method
 
     def run(self):
         # type: () -> hot_water_system.PhHotWaterSystem
         """Create a new PH-HVAC Hot Water System object.
 
-        The system owns copies of its tanks, heaters and pipes, so the inputs stay unchanged.
+        The system owns copies of its tanks, heaters, pipes and piping method, so the inputs stay unchanged.
         """
         ph_hvac_hw_sys = hot_water_system.PhHotWaterSystem()
         # -- Stable across recomputes, so an unchanged recompute equals a held copy.
@@ -102,5 +105,14 @@ class GHCompo_CreateSHWSystem(object):
             ph_hvac_hw_sys.add_distribution_piping(distribution_piping.duplicate())
         for recirc_piping in self.recirc_piping:
             ph_hvac_hw_sys.add_recirc_piping(recirc_piping.duplicate())
+
+        # -- Add the Piping calculation method. With none, the exporter uses its own default.
+        if self.piping_method is not None:
+            if not isinstance(self.piping_method, hot_water_piping_method._PhHwPipingMethodBase):
+                raise ValueError(
+                    "Error: 'piping_method_' takes the output of an 'HBPH - Create SHW Piping Method' component. "
+                    "Got: {}".format(self.piping_method)
+                )
+            ph_hvac_hw_sys.piping_method = self.piping_method.duplicate()
 
         return ph_hvac_hw_sys
