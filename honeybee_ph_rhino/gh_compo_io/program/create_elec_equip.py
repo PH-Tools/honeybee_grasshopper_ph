@@ -253,8 +253,8 @@ inputs_clothes_washer.update(
 inputs_clothes_dryer = _base_inputs(
     3,
     "2-CEF (enter the value in 'CEF')",
-    "(float) kWh/yr per unit. Only METr reads it, for dryer types 1 to 3 (clothesline and drying closets). "
-    "For the other types, WUFI/METr read 'CEF'. PHPP reads 'energy_per_use_PHPP'.",
+    "(float) kWh/yr per unit. WUFI/METr read it for dryer types 1 to 3 only (clothesline and drying closets), "
+    "and 'CEF' for the other types. PHPP reads 'energy_per_use_PHPP'.",
     "(float) kWh/use. PHPP only; WUFI/METr ignore it. PHI default: 3.5.",
     ("2-CEF", "kWh/yr", "kWh/use"),
 )
