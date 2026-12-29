@@ -81,8 +81,13 @@ MIDPOINTS = [
 MIDPOINTS_MM = [inches * MM_PER_INCH for inches, _ in MIDPOINTS]
 
 
+# -- 2.85755 cm in mm. At the end of the halfway tolerance, where a comparison in mm gives another size than PHX
+CUTOFF_MM = 28.575499999999998
+
+
 @pytest.mark.parametrize(
-    "diameter_mm", [6.35, 11.0, 14.2, 14.4, 16.0, 20.0, 22.215, 22.235, 28.0, 44.4, 44.5, 76.2] + MIDPOINTS_MM
+    "diameter_mm",
+    [6.35, 11.0, 14.2, 14.4, 16.0, 20.0, 22.215, 22.235, 28.0, CUTOFF_MM, 44.4, 44.5, 76.2] + MIDPOINTS_MM,
 )
 def test_the_nearest_size_is_the_one_phx_exports(diameter_mm):
     _, nearest_mm = nearest_listed_size(diameter_mm)

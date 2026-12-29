@@ -38,7 +38,7 @@ MM_PER_INCH = 25.4
 TOLERANCE_MM = 0.06
 
 # -- As 'PIPE_SIZE_TIE_TOLERANCE_INCH' in PHX
-HALFWAY_TOLERANCE_MM = 0.001
+HALFWAY_TOLERANCE_INCH = 0.001 / MM_PER_INCH
 
 # -- A smaller number without units is not millimeters. It is inches, meters, or one of the size
 # -- numbers (1-8) which the 'HBPH - SHW Pipe Diameter' list gave before it gave diameters.
@@ -50,11 +50,14 @@ def nearest_listed_size(_diameter_mm):
     """Return the label and the diameter (mm) of the nearest listed size.
 
     Halfway between two sizes (ie: 7/8 in), return the smaller one, as the WUFI-Passive and METr exports do.
-    It is halfway when its distances to the two sizes differ by less than the tolerance, which is the one in PHX.
+    The comparison is the one in 'PhxHotWaterPipingInchDiameterType.nearest_key', in inches, so that they always agree.
     """
-    sizes = [(label, inches * MM_PER_INCH) for label, inches in LISTED_SIZES]  # -- Smallest first
-    nearest = min(abs(listed_mm - _diameter_mm) for _, listed_mm in sizes)
-    return next(size for size in sizes if abs(size[1] - _diameter_mm) - nearest < HALFWAY_TOLERANCE_MM)
+    diameter_inches = _diameter_mm / MM_PER_INCH
+    nearest_label, nearest_inches = LISTED_SIZES[0]
+    for label, inches in LISTED_SIZES[1:]:  # -- In order, smallest first
+        if abs(inches - diameter_inches) < abs(nearest_inches - diameter_inches) - HALFWAY_TOLERANCE_INCH:
+            nearest_label, nearest_inches = label, inches
+    return nearest_label, nearest_inches * MM_PER_INCH
 
 
 def _is_small_number_without_units(_value):
