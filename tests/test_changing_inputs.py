@@ -9,12 +9,13 @@ from __future__ import annotations
 import itertools
 import re
 from functools import lru_cache
-from pathlib import Path
+from struct import unpack_from
 from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
 from ph_gh_component_io import gh_io as shared_gh_io
+from test_component_export import FOLDER, _component, _item
 
 from honeybee_ph_rhino import gh_io
 from honeybee_ph_rhino.gh_compo_io import foundations_create
@@ -44,7 +45,6 @@ COMPONENTS = {
     ),
     "PHI Certification": (Phi.get_component_inputs, ["9", "10"], 1),
 }
-SRC = Path(__file__).resolve().parent.parent / "honeybee_grasshopper_ph" / "src"
 GH_IO = {
     "honeybee_ph_rhino": gh_io,
     "ph_gh_component_io": shared_gh_io,
@@ -93,7 +93,9 @@ class Node:
 
 @lru_cache(maxsize=None)
 def scripts_with_changing_inputs():
-    paths = [path for path in SRC.glob("*.py") if "setup_component_inputs(" in path.read_text(encoding="utf-8")]
+    paths = [
+        path for path in (FOLDER / "src").glob("*.py") if "setup_component_inputs(" in path.read_text(encoding="utf-8")
+    ]
     return {path.stem.replace("HBPH - ", ""): path.read_text(encoding="utf-8") for path in paths}
 
 
@@ -102,6 +104,13 @@ def gh_io_of(name):
     script = scripts_with_changing_inputs()[name]
     (package,) = re.findall(r"^\s*from (\w+) import .*\bgh_io\b", script, re.MULTILINE)
     return GH_IO[package]
+
+
+@lru_cache(maxsize=None)
+def node_count(name):
+    """How many input nodes the component has in its '.ghuser' file."""
+    archive = _component((FOLDER / "user_objects" / "HBPH - {}.ghuser".format(name)).read_bytes())
+    return unpack_from("<i", archive, _item(archive, "InputCount")[1])[0]
 
 
 def source(*values):
@@ -122,7 +131,7 @@ class Canvas:
     def __init__(self, name, gh_io=None):
         self.gh_io = gh_io or gh_io_of(name)
         self.get_inputs, self.types, self.start = COMPONENTS[name]
-        self.nodes = Nodes(Node() for _ in range(15))
+        self.nodes = Nodes(Node() for _ in range(node_count(name)))
         self.warnings = []
         self.ghenv = SimpleNamespace(Component=SimpleNamespace(Params=SimpleNamespace(Input=self.nodes)))
         kernel = SimpleNamespace(GH_ParamAccess=lambda i: ["item", "list", "tree"][i])
@@ -176,7 +185,7 @@ def test_a_value_is_only_used_for_the_input_it_was_connected_to(name, between):
 
     for first, second in itertools.permutations(types, 2):
         before, after = get_inputs(first), get_inputs(second)
-        for i in [i for i in before if i >= start and is_input(before[i].name)]:
+        for i in [i for i in before if start <= i < node_count(name) and is_input(before[i].name)]:
             canvas = Canvas(name)
             canvas.solve(first)
             canvas.nodes[i].connect("0.5")
@@ -197,6 +206,26 @@ def test_a_value_is_only_used_for_the_input_it_was_connected_to(name, between):
                     assert not canvas.warnings, case
                 used = [n for n, value in values.items() if is_input(n) and not nothing(value)]
                 assert used in ([], [before[i].name]), case
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        (
+            pytest.param(
+                name, marks=pytest.mark.xfail(strict=True, reason="It has 14 nodes and type 3 needs 15 (#176)")
+            )
+            if name == "Create PH Equipment"
+            else name
+        )
+        for name in COMPONENTS
+    ],
+)
+def test_the_component_has_a_node_for_every_input(name):
+    get_inputs, types, _ = COMPONENTS[name]
+
+    needed = 1 + max(i for type_ in types for i in get_inputs(type_))
+    assert needed <= node_count(name), "Add input nodes to the component in Grasshopper and export it"
 
 
 @pytest.mark.parametrize("name", list(COMPONENTS))
@@ -249,7 +278,6 @@ def test_the_warning_fits_what_is_on_the_node(switched):
 def test_changing_the_type_back_uses_the_value_again(switched):
     assert switched.solve("2")["effic_at_30_perc_load"] == 0.95
     assert switched.warnings == []
-    assert switched.node("effic_at_30_perc_load").Description == create_heater.input_groups[2][6].description
 
 
 def test_a_new_source_is_used(switched):
@@ -319,15 +347,22 @@ def test_a_value_set_on_the_node_itself_follows_the_same_rule(switched):
 
 
 @pytest.mark.parametrize("edited", ["part load; new\n=x]", "ambient_temp_1"])
-def test_a_label_edited_on_the_canvas_changes_nothing(edited):
-    canvas = Canvas("Create SHW Heater")
+@pytest.mark.parametrize("saved", [False, True], ids=["open", "saved-and-loaded"])
+@pytest.mark.parametrize("gh_io", GH_IO.values(), ids=GH_IO.keys())
+def test_a_label_edited_on_the_canvas_changes_nothing(gh_io, saved, edited):
+    canvas = Canvas("Create SHW Heater", gh_io)
     canvas.solve("2")
     canvas.node("effic_at_30_perc_load").connect("0.95")
     canvas.solve("2")
     canvas.nodes[6].NickName = edited
+    if saved:
+        canvas.save_and_load()
     assert canvas.solve("2")["effic_at_30_perc_load"] == 0.95
+    assert canvas.warnings == []
 
     canvas.nodes[6].NickName = edited
+    if saved:
+        canvas.save_and_load()
 
     for _ in range(2):
         assert canvas.solve("6")["ambient_temp_1"] is None
@@ -395,6 +430,7 @@ def test_a_label_that_is_not_the_name_survives_a_save():
     "type_, old, new",
     [
         ("5", "annual_system_perf_ratio", "total_system_perf_ratio"),
+        ("7", "annual_system_perf_ratio", "total_system_perf_ratio"),
         ("6", "rated_COP_at_T1", "COP_1"),
         ("6", "rated_COP_at_T2", "COP_2"),
         ("6", "temp_T1", "ambient_temp_1"),

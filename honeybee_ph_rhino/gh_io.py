@@ -590,15 +590,14 @@ def handle_inputs(IGH, _input_objects, _input_name, _branch_num=0):
 
 # ---------------------------------------------------------------------------------------------------------------------
 # -- When the type changes, a node can become a different input while its wire stays on it. That value must not be used
-# -- as the new input. A connection belongs to the input the node was when the user made it. The name of the node is the
-# -- memory of that, until the node changes under a connection. From then on its description ends with a record of every
-# -- connection and its input:
+# -- as the new input. A connection belongs to the input the node was when the user made it. The description of the node
+# -- ends with a record of that:
 # --
 # --     [connected 1a2b3c4d: 9f8e7d6c=pipe_material; 5e6f7a8b=fixture_effectiveness]
 # --
 # -- '1a2b3c4d' is the ID of the node, and '9f8e7d6c' a connection. The record is in the description because Grasshopper
-# -- saves it in the file and copies it with the component. Names are compared with labels too, because Rhino 8 replaces
-# -- the name of each node with its canvas label when it loads a file.
+# -- saves it in the file and copies it with the component. A connection which is not in the record yet belongs to the
+# -- name of the node. That can be a label, because Rhino 8 replaces the names with the canvas labels when it loads a file.
 
 _RECORD = re.compile(r"\[connected (\w+): (.*)\]$")
 _UNKNOWN = "?"  # -- In a record: the connection was made for one of several inputs, and it is not known which
@@ -658,7 +657,7 @@ def _assign_connections(_node, _input_item):
             left = (left[:1] if len(set(left)) == 1 else [_UNKNOWN] if left else []) * len(new)
         labels.update(zip(new, left))
 
-    # -- After a load, the name can be a label which the user edited. Keep the record readable.
+    # -- In a file from before there were records, the name can be a label which the user edited. Keep the record readable.
     name = " ".join(str(_node.Name).replace(";", ",").split())
     assigned = []
     for connection in connections:
@@ -715,7 +714,7 @@ def setup_component_inputs(IGH, _input_dict, _start_i=1, _end_i=20):
         input_node.NickName = label
         input_node.Name = input_item.name
         input_node.Description = input_item.description
-        if any(name != input_item.name for _, name in connections):
+        if connections:
             record = "; ".join("{}={}".format(*pair) for pair in connections)
             input_node.Description += "\n\n[connected {}: {}]".format(_short_id(input_node), record)
         input_node.Access = IGH.Grasshopper.Kernel.GH_ParamAccess(input_item.access)

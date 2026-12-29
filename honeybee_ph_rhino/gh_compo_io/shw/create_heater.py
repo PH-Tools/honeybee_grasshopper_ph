@@ -269,6 +269,7 @@ inputs_heat_pump_inside = {
         _name="total_system_perf_ratio",
         _description=r"(float) Total annual system performance ratio of heat generator. Inverse of the COP. Defined as: energy-in/energy-out",
         _type_hint=Component.NewFloatHint(),
+        _former_names=("annual_system_perf_ratio",),
     ),
     6: ComponentInput(
         _name="annual_energy_factor",
