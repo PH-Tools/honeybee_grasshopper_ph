@@ -75,9 +75,14 @@ def test_each_src_file_is_the_script_of_its_component():
 def test_the_pipe_diameter_list_gives_the_listed_sizes():
     """The list once gave WUFI's size numbers, which the SHW pipe components read as millimeters (#166)."""
     archive = _component((FOLDER / "user_objects" / "HBPH - SHW Pipe Diameter.ghuser").read_bytes())
-    key = b"\x0aExpression" + struct.pack("<ii", -1, GH_STRING)
-    values = [part[1 : 1 + part[0]].decode("utf-8") for part in archive.split(key)[1:]]
-    assert values == ['"{:g} mm"'.format(inches * MM_PER_INCH) for _, inches in LISTED_SIZES], (
+
+    def strings(name: bytes) -> list[str]:
+        key = bytes([len(name)]) + name + struct.pack("<ii", -1, GH_STRING)
+        return [part[1 : 1 + part[0]].decode("utf-8") for part in archive.split(key)[1:]]
+
+    items = list(zip(strings(b"Name")[1:], strings(b"Expression")))  # -- The first name is the component's
+    expected = [(label.replace(" in", '"'), '"{:g} mm"'.format(inches * MM_PER_INCH)) for label, inches in LISTED_SIZES]
+    assert items == expected, (
         "The 'HBPH - SHW Pipe Diameter' list must give the sizes in shw/_pipe_diameter.py, with their units. Correct "
         "the list in Grasshopper, save it over its installed .ghuser, and run the export util."
     )
