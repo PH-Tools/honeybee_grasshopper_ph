@@ -67,7 +67,9 @@ def _install_rhino_boundary_stubs() -> None:
     # -- GhPython -----------------------------------------------------------------------
     ghpython_mod = _ensure_module("GhPython", is_package=True)
     ghpython_comp = _ensure_module("GhPython.Component")
-    for comp_hint in ("NoChangeHint", "NewBoolHint", "NewFloatHint", "NewIntHint", "NewStrHint"):
+    # -- Only the hints Rhino 8 really has: there is no NewIntHint or NewBoolHint. Use Hints.GH_IntegerHint_CS
+    # -- and Hints.GH_BooleanHint_CS: a missing name breaks the import of every component.
+    for comp_hint in ("NoChangeHint", "NewFloatHint", "NewStrHint"):
         setattr(ghpython_comp, comp_hint, type(comp_hint, (object,), {}))
     ghpython_mod.Component = ghpython_comp  # type: ignore[attr-defined]
 

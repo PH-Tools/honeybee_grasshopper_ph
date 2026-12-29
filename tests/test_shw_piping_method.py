@@ -188,6 +188,12 @@ def test_an_unknown_method_is_refused(fake_igh, method):
         _method(fake_igh, method)
 
 
+@pytest.mark.parametrize("diameter", [0.5, 2.0, "8"], ids=["inches", "size-number", "size-number-text"])
+def test_a_diameter_that_is_not_in_mm_is_refused(fake_igh, diameter):
+    with pytest.raises(ValueError, match="Input the size with its units"):
+        _method(fake_igh, "2", pipe_diameter=diameter)
+
+
 def test_user_defined_effectiveness_needs_its_value(fake_igh):
     with pytest.raises(ValueError, match="Set the 'fixture_effectiveness_value'"):
         _method(fake_igh, "3", fixture_effectiveness="3")

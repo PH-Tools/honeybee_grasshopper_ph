@@ -66,7 +66,7 @@ inputs_simplified_calculator = {
     3: ComponentInput(
         _name="num_bathrooms",
         _description="(int) The number of bathrooms. Default: 1.",
-        _type_hint=Component.NewIntHint(),
+        _type_hint=Hints.GH_IntegerHint_CS(),
     ),
 }
 
@@ -112,6 +112,10 @@ valid_methods = [
     "3-Hot water piping calculator (unit method)",
     "4-Hot water piping calculator (floor method)",
 ]
+
+# -- The smallest nominal size in WUFI-Passive and METr is 3/8 in (9.5 mm). A smaller number without units is
+# -- inches, or one of the size numbers (1-8) which the 'HBPH - SHW Pipe Diameter' list gives.
+_SMALLEST_DIAMETER_MM = 9.0
 
 
 def _is_blank(_value):
@@ -204,7 +208,18 @@ class GHCompo_CreateSHWPipingMethod(object):
 
     def _pipe_diameter_mm(self):
         # type: () -> Optional[float]
-        return ghio_validators.UnitMM("pipe_diameter").validate("pipe_diameter", self._get("pipe_diameter"), None)
+        value = self._get("pipe_diameter")
+        try:
+            is_too_small = value is not None and float(value) < _SMALLEST_DIAMETER_MM
+        except ValueError:
+            is_too_small = False  # -- The input has units
+
+        if is_too_small:
+            raise ValueError(
+                "Error: a 'pipe_diameter' of {} mm is too small. Input the size with its units, ie: '0.5 in'. "
+                "Note that the 'HBPH - SHW Pipe Diameter' list gives a size number, not a diameter.".format(value)
+            )
+        return ghio_validators.UnitMM("pipe_diameter").validate("pipe_diameter", value, None)
 
     def _selection(self, _name):
         # type: (str) -> Any
