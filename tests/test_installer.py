@@ -66,7 +66,10 @@ def _pip_install(installer: Path, exit_status: int):
             return exit_status
 
     script = re.sub(r"^( *)print (?!\()(.*)$", r"\1print(\2)", _installer_script(installer), flags=re.MULTILINE)
-    namespace = {"os": os, "subprocess": SimpleNamespace(Popen=MacPopen, PIPE=subprocess.PIPE)}
+    namespace = {
+        "os": SimpleNamespace(name="posix", environ={}, listdir=os.listdir),
+        "subprocess": SimpleNamespace(Popen=MacPopen, PIPE=subprocess.PIPE),
+    }
     first, last = script.index("def run_pip_command("), script.index("def copy_repo_contents_to_site_packages(")
     exec(script[first:last], namespace)
     return namespace["pip_install"]
