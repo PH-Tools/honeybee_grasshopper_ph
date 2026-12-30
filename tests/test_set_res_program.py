@@ -1,0 +1,94 @@
+# -*- coding: utf-8 -*-
+"""'HBPH - Set Residential Program' with zero people, a studio, and Rooms without PH-Style occupancy.
+
+https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/218
+"""
+
+from __future__ import annotations
+
+import pytest
+from honeybee.room import Room
+from honeybee_energy.lib.programtypes import office_program
+from honeybee_energy.schedule.ruleset import ScheduleRuleset
+from honeybee_energy_ph.properties.load.people import PhDwellings
+
+from honeybee_ph_rhino.gh_compo_io.program.set_res_occupancy import GHCompo_SetResOccupancy
+from honeybee_ph_rhino.gh_compo_io.program.set_res_program import (
+    GHCompo_CreatePHProgramSingleFamilyHome,
+    get_occupancy_values,
+)
+
+
+def _room(name: str, people: float = 2.0) -> Room:
+    """A Room of 16 m2 with only a Honeybee-Energy load, for an average number of people."""
+    room = Room.from_box(name, 4, 4, 3)
+    room.properties.energy.program_type = office_program
+    load = room.properties.energy.people.duplicate()
+    load.unlock()
+    load.people_per_area = people / 16
+    load.occupancy_schedule = ScheduleRuleset.from_constant_value("Always", 1)
+    room.properties.energy.people = load
+    return room
+
+
+def _set_occupancy(igh, bedrooms: list, people: list, dwelling: PhDwellings | None = None) -> list[Room]:
+    """One Room for each value, from 'HBPH - Set Res Occupancy'."""
+    rooms = [_room("Room_{}".format(i)) for i in range(len(people))]
+    for room in rooms:
+        if dwelling:
+            room.properties.energy.people.properties.ph.dwellings = dwelling
+    return GHCompo_SetResOccupancy(igh, bedrooms, people, None, rooms).run()
+
+
+def test_rooms_with_zero_entered_get_no_bedroom_and_no_warning(fake_igh):
+    rooms = [_room("Room_{}".format(i)) for i in range(6)]
+    rooms = GHCompo_SetResOccupancy(fake_igh, [2, 1, 1], [2, 1, 1], None, rooms).run()
+
+    values = [get_occupancy_values(fake_igh, [room]) for room in rooms]
+
+    assert values == [(2, 2), (1, 1), (1, 1), (0, 0), (0, 0), (0, 0)]
+    assert fake_igh.warnings == []
+
+
+def test_bedrooms_entered_with_zero_people_are_kept(fake_igh):
+    assert get_occupancy_values(fake_igh, _set_occupancy(fake_igh, [2], [0])) == (2, 0)
+
+
+@pytest.mark.parametrize("people, bedrooms", [(3.0, 2.0), (1.0, 0.0), (0.4, 0.0)])
+def test_a_room_with_only_a_honeybee_energy_load_uses_the_fallback(fake_igh, people, bedrooms):
+    values = get_occupancy_values(fake_igh, [_room("Room", people)])
+
+    assert values == pytest.approx((bedrooms, people))
+    assert len(fake_igh.warnings) == 1
+    assert "No PH-Style Occupancy information found" in fake_igh.warnings[0]
+
+
+def test_a_dwelling_with_zero_people_warns_that_a_studio_has_one(fake_igh):
+    rooms = _set_occupancy(fake_igh, [0, 0], [0, 0], PhDwellings(1))
+
+    assert get_occupancy_values(fake_igh, rooms) == (0, 0)
+    assert len(fake_igh.warnings) == 1
+    assert "'Room_0', 'Room_1' has zero people" in fake_igh.warnings[0]
+    assert "a studio has 0 bedrooms and 1 person" in fake_igh.warnings[0]
+
+
+@pytest.mark.parametrize("dwelling", [None, PhDwellings(1)])
+def test_a_studio_has_one_person_and_the_loads_of_a_dwelling(fake_igh, dwelling):
+    rooms = _set_occupancy(fake_igh, [0], [1], dwelling)
+
+    assert get_occupancy_values(fake_igh, rooms) == (0, 1)
+    (branch,) = GHCompo_CreatePHProgramSingleFamilyHome(fake_igh, rooms).run().Branches
+    energy = branch[0].properties.energy
+    assert fake_igh.warnings == []
+    assert energy.people.people_per_area == pytest.approx(1 / 16)
+    assert energy.service_hot_water.flow_per_area > 0
+    assert len(energy.process_loads) == 8
+
+
+def test_a_room_with_zero_people_goes_through_the_component(fake_igh):
+    rooms = _set_occupancy(fake_igh, [0], [0])
+
+    (branch,) = GHCompo_CreatePHProgramSingleFamilyHome(fake_igh, rooms).run().Branches
+
+    assert branch[0].properties.energy.people.people_per_area == 0
+    assert fake_igh.warnings == []
