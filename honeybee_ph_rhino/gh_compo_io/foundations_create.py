@@ -441,8 +441,8 @@ class GHCompo_CreateFoundations(object):
         The identifier derives from this component and solve iteration, so a recompute
         keeps it: it is the same ground interface. If an older copy is held elsewhere
         (for example by a Data Dam), joining the two raises a conflict instead of
-        silently counting two slabs. A second ground interface needs its own Create
-        Foundation component.
+        silently counting two slabs. A second ground interface needs its own item on
+        this component, or its own Create Foundation component.
         """
 
         # -- Create the new PhFoundation Object

@@ -795,28 +795,56 @@ def setup_component_inputs(IGH, _input_dict, _start_i=1, _end_i=20):
     return None
 
 
-def _get_component_input_value(_input):
-    # type: (Sequence[Any]) -> Union[float, str]
-    """Try and cast the input value to the appropriate type."""
-
+def _get_component_input_value(_goo):
+    # type: (Any) -> Union[None, float, str]
+    """Return the value of one Grasshopper item, as a number if it is one. A null is None, like a blank input."""
+    if _goo is None:
+        return None
     try:
-        input_value = _input[0].Value
+        input_value = _goo.Value
+    except Exception:
+        return str(_goo)
 
-        if isinstance(input_value, str):
-            # For some reason, floats come as Str?....
-            try:
-                return float(input_value)
-            except:
-                return input_value
-        else:
+    if isinstance(input_value, str):
+        # For some reason, floats come as Str?....
+        try:
+            return float(input_value)
+        except ValueError:
             return input_value
-    except:
-        return str(_input[0])
+    return input_value
+
+
+def _get_items_of_this_run(ghenv, _index):
+    # type: (Any, int) -> List[Any]
+    """Return what a node gives to the current run of the component: one item, or all the items of a list input.
+
+    A component runs once for each item or branch. Only Grasshopper's data access manager knows which ones belong
+    to this run: 'VolatileData' holds those of every run.
+    """
+    node = ghenv.Component.Params.Input[_index]
+    if str(node.Access) == "tree":
+        return []  # -- Not supported. The input reads as blank, because one item would hide the rest of the tree.
+    data_access = ghenv.DataAccessManager
+    goo_type = Grasshopper.Kernel.Types.IGH_Goo
+    try:
+        if str(node.Access) == "list":
+            items = System.Collections.Generic.List[goo_type]()
+            data_access.GetDataList[goo_type](_index, items)
+            return list(items)
+        _, item = data_access.GetData[goo_type](_index, None)
+        return [item]
+    except Exception:
+        # -- The type has just changed the access of the node (item or list). Grasshopper keeps the old access until the
+        # -- next solve, and refuses to read the node with the new one.
+        return list(node.VolatileData[0]) if node.VolatileData.PathCount else []
 
 
 def get_component_input_values(ghenv):
     # type: (Any) -> Dict[str, Any]
     """Dynamic Component Input 'get' - pulls all the component input names/values into a dictionary.
+
+    The values are those of the current run: a component with several items or branches runs once for each.
+    A null item is None. In a list input it keeps its place, because lists can be matched by position.
 
     A value which was connected to another input, before the type changed, is left out: the
     input reads as if nothing is connected (see 'setup_component_inputs').
@@ -831,26 +859,12 @@ def get_component_input_values(ghenv):
 
     """
     inputs = {}
-    for _input in ghenv.Component.Params.Input:
-        is_unused = _get_name_of_unused_value(_input) is not None
-        try:
-            # Cast from GH_Goo to a normal PH-List
-            try:
-                input_list = [] if is_unused else list(_input.VolatileData[0])
-            except:
-                input_list = []
-
-            if str(_input.Access) == "list":
-                val = []
-                for v in input_list:
-                    val.append(_get_component_input_value([v]))
-            elif str(_input.Access) == "tree":
-                raise NotImplementedError("Tree input not allowed yet....")
-            else:
-                val = _get_component_input_value(input_list)
-
-            inputs[_input.Name] = val
-        except:
-            inputs[_input.Name] = None
+    for i, node in enumerate(ghenv.Component.Params.Input):
+        is_unused = _get_name_of_unused_value(node) is not None
+        values = [] if is_unused else [_get_component_input_value(item) for item in _get_items_of_this_run(ghenv, i)]
+        if str(node.Access) == "list":
+            inputs[node.Name] = values
+        else:
+            inputs[node.Name] = values[0] if values else None
 
     return inputs

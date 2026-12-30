@@ -37,6 +37,12 @@ def _install_rhino_boundary_stubs() -> None:
     system_mod.Double = float  # type: ignore[attr-defined]
     system_mod.String = str  # type: ignore[attr-defined]
 
+    system_collections = _ensure_module("System.Collections", is_package=True)
+    system_generic = _ensure_module("System.Collections.Generic")
+    system_generic.List = list  # type: ignore[attr-defined]
+    system_collections.Generic = system_generic  # type: ignore[attr-defined]
+    system_mod.Collections = system_collections  # type: ignore[attr-defined]
+
     system_drawing = _ensure_module("System.Drawing", is_package=True)
 
     class _Color(types.ModuleType):
@@ -127,6 +133,9 @@ def _install_rhino_boundary_stubs() -> None:
 
     gh_kernel_params.Hints = gh_kernel_hints  # type: ignore[attr-defined]
     gh_kernel.Data = gh_kernel_data  # type: ignore[attr-defined]
+    gh_kernel_types = _ensure_module("Grasshopper.Kernel.Types")
+    gh_kernel_types.IGH_Goo = object  # type: ignore[attr-defined]
+    gh_kernel.Types = gh_kernel_types  # type: ignore[attr-defined]
     gh_kernel.Parameters = gh_kernel_params  # type: ignore[attr-defined]
     gh_mod.Kernel = gh_kernel  # type: ignore[attr-defined]
 
