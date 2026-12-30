@@ -234,12 +234,23 @@ def boiler_fuel(_system_class, _input):
 
 def check_monthly_points(_name, _input):
     # type: (str, Any) -> None
-    """Raise ValueError for more values than a monthly heat pump has rating points. It would drop them silently."""
-    if isinstance(_input, (list, tuple, set)) and len(_input) > 2:
+    """Raise ValueError for a list which does not give each rating point of a monthly heat pump its own number."""
+    if not isinstance(_input, (list, tuple, set)):
+        return
+    if len(_input) > 2:
         raise ValueError(
             "Error: input for '{}' takes one or two values. Got: {}. A monthly heat pump has only two "
             "rating points.".format(_name, len(_input))
         )
+    for value in _input:
+        # -- The unit parser reads a null, or text without a number, as 0
+        if not parser.parse_input(value)[0]:
+            raise ValueError(
+                "Error: input for '{}' has a value that is not a number: {}. The COP and temperature values are "
+                "matched by position, so none can be blank.".format(
+                    _name, "null" if value is None else "'{}'".format(value)
+                )
+            )
 
 
 class GHCompo_CreateSpaceConditioningSystem(object):

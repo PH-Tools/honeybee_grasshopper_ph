@@ -7,6 +7,12 @@ https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/173
 A component with too few nodes for its type names the inputs it cannot show.
 
 https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/186
+
+Each run of a component reads its own items, and a null is a blank input.
+
+https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/124
+https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/135
+https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/204
 """
 
 from __future__ import annotations
@@ -108,10 +114,53 @@ class Goo:
 
 
 class Data(list):
-    """The values of a node: one branch, or none."""
+    """The values of a node: a list for each branch."""
+
+    @property
+    def PathCount(self):
+        return len(self)
 
     def AllData(self, _skip_nulls):
         return [goo for branch in self for goo in branch]
+
+
+class Generic:
+    """A generic .NET method: it is called as 'method[type](...)'."""
+
+    def __init__(self, function):
+        self.function = function
+
+    def __getitem__(self, _type):
+        return self.function
+
+
+class DataAccess:
+    """Grasshopper's data access manager for one run. It keeps the access the nodes had when the solve began.
+
+    A shorter input repeats its last branch, and its last item.
+    """
+
+    def __init__(self, nodes, branch=0, item=0):
+        self.nodes, self.branch, self.item = nodes, branch, item
+        self.access = [node.Access for node in nodes]
+        self.GetData = Generic(self._get_item)
+        self.GetDataList = Generic(self._get_list)
+
+    def _get_branch(self, index, access):
+        if self.access[index] != access:
+            raise Exception("Can only be called on a parameter with access set to {}".format(access))
+        data = self.nodes[index].VolatileData
+        return data[min(self.branch, len(data) - 1)] if data else []
+
+    def _get_item(self, index, _):
+        """IronPython returns the value of a 'ref' argument beside the result."""
+        branch = self._get_branch(index, "item")
+        goo = branch[min(self.item, len(branch) - 1)] if branch else None
+        return goo is not None, goo
+
+    def _get_list(self, index, items):
+        items.extend(self._get_branch(index, "list"))
+        return bool(items)
 
 
 class Node:
@@ -128,11 +177,16 @@ class Node:
 
     @property
     def VolatileData(self):
-        values = [value for source in self.Sources for value in source.values]
-        return Data([[Goo(value) for value in values]]) if self.Sources else self.PersistentData
+        if not self.Sources:
+            return self.PersistentData
+        branches = itertools.zip_longest(*(source.branches for source in self.Sources), fillvalue=[])
+        return Data([None if v is None else Goo(v) for values in branch for v in values] for branch in branches)
 
     def connect(self, *values):
         self.Sources = [source(value) for value in values]
+
+    def connect_tree(self, *branches):
+        self.Sources = [source(branches=branches)]
 
     def set_value(self, value):
         self.PersistentData = Data([[Goo(value)]])
@@ -160,8 +214,8 @@ def node_count(name):
     return unpack_from("<i", archive, _item(archive, "InputCount")[1])[0]
 
 
-def source(*values):
-    return SimpleNamespace(InstanceGuid=uuid4(), values=list(values))
+def source(*values, branches=None):
+    return SimpleNamespace(InstanceGuid=uuid4(), branches=branches or [list(values)])
 
 
 class Nodes(list):
@@ -188,9 +242,10 @@ class Canvas:
             warning=self.warnings.append,
         )
 
-    def solve(self, type_):
-        """Do what the component's script does. Return the values, as the worker gets them."""
+    def solve(self, type_, branch=0, item=0):
+        """Do what the component's script does in one run. Return the values, as the worker gets them."""
         del self.warnings[:]
+        self.ghenv.DataAccessManager = DataAccess(self.nodes, branch, item)
         self.gh_io.setup_component_inputs(self.IGH, self.get_inputs(type_), _start_i=self.start)
         return self.gh_io.get_component_input_values(self.ghenv)
 
@@ -213,7 +268,7 @@ class Canvas:
         for node in self.nodes:
             node.InstanceGuid = uuid4()
             if with_sources:
-                node.Sources = [source(*s.values) for s in node.Sources]
+                node.Sources = [source(branches=s.branches) for s in node.Sources]
 
 
 def nothing(value):
@@ -304,6 +359,73 @@ def test_no_label_names_two_inputs_of_a_component(name):
             names.setdefault(label, set()).add(node.name)
 
     assert not {label: found for label, found in names.items() if len(found) > 1}
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# -- Several items, several branches and nulls
+
+
+def each_input(name, access):
+    """Yield a solved component with its type and one of its inputs, for each type and each input with the access."""
+    get_inputs, types, start = COMPONENTS[name]
+    for type_ in types:
+        for i, node in get_inputs(type_).items():
+            if start <= i < node_count(name) and is_input(node.name) and node.access == access:
+                canvas = Canvas(name)
+                canvas.solve(type_)
+                yield canvas, type_, node.name
+
+
+@pytest.mark.parametrize("name", list(COMPONENTS))
+def test_each_run_reads_its_own_item(name):
+    for canvas, type_, input_name in each_input(name, access=0):
+        canvas.node(input_name).connect_tree(["0.1", "0.2"], ["0.3"])
+
+        runs = [canvas.solve(type_, *run)[input_name] for run in ((0, 0), (0, 1), (1, 0))]
+        assert runs == [0.1, 0.2, 0.3], (type_, input_name)
+
+
+@pytest.mark.parametrize("name", list(COMPONENTS))
+def test_a_null_item_is_a_blank_input(name):
+    for canvas, type_, input_name in each_input(name, access=0):
+        blank = canvas.solve(type_)
+        canvas.node(input_name).connect_tree([None])
+
+        assert canvas.solve(type_) == blank, (type_, input_name)
+
+
+@pytest.mark.parametrize("gh_io", GH_IO.values(), ids=GH_IO.keys())
+def test_both_copies_of_gh_io_read_the_current_run(gh_io):
+    canvas = Canvas("Create SHW Heater", gh_io)
+    canvas.solve("1")
+    canvas.node("display_name").connect("A")
+    canvas.node("percent_coverage").connect_tree(["0.75", None, "0.25"])
+
+    runs = [canvas.solve("1", item=i) for i in range(3)]
+    assert [(run["display_name"], run["percent_coverage"]) for run in runs] == [("A", 0.75), ("A", None), ("A", 0.25)]
+
+
+@pytest.mark.parametrize("gh_io", GH_IO.values(), ids=GH_IO.keys())
+def test_a_list_input_reads_one_branch_and_a_null_keeps_its_place(gh_io):
+    canvas = Canvas("Create Space Conditioning System", gh_io)
+    canvas.solve(MONTHLY)
+    canvas.node("monthly_COPS").connect_tree(["4", "3"], ["2.5", "2"])
+    canvas.node("monthly_temps").connect_tree([None, "-8"])
+
+    runs = [canvas.solve(MONTHLY, branch=i) for i in range(2)]
+    assert [run["monthly_COPS"] for run in runs] == [[4.0, 3.0], [2.5, 2.0]]
+    assert [run["monthly_temps"] for run in runs] == [[None, -8.0], [None, -8.0]]
+
+
+@pytest.mark.parametrize("gh_io", GH_IO.values(), ids=GH_IO.keys())
+def test_a_list_is_read_in_the_solve_that_makes_its_node_a_list_again(gh_io):
+    canvas = Canvas("Create Space Conditioning System", gh_io)
+    canvas.solve(MONTHLY)
+    canvas.node("monthly_COPS").connect_tree(["4", "3"])
+    canvas.solve(MONTHLY)
+    canvas.solve("5")
+
+    assert canvas.solve(MONTHLY)["monthly_COPS"] == [4.0, 3.0]
 
 
 # ---------------------------------------------------------------------------------------------------------------------

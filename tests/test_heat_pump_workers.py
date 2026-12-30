@@ -173,6 +173,16 @@ def test_one_monthly_point_is_used_for_both(fake_igh):
     assert (heat_pump.monthly_COPS, heat_pump.monthly_temps) == ([2.8, 2.8], [0, 0])
 
 
+@pytest.mark.parametrize("value, shown", [(None, "null"), ("", "''"), ("abc", "'abc'")])
+@pytest.mark.parametrize("name", ["monthly_COPS", "monthly_temps"])
+def test_a_monthly_point_without_a_number_is_refused(fake_igh, name, value, shown):
+    """It was read as 0: a rating temperature of 0 C, with no message."""
+    points = dict({"monthly_COPS": [4.0, 3.0], "monthly_temps": [8.0, -8.0]}, **{name: [value, 3.0]})
+
+    with pytest.raises(ValueError, match="'{}' has a value that is not a number: {}".format(name, shown)):
+        _heat_pump(fake_igh, 6, **points)
+
+
 @pytest.mark.parametrize(
     "name, values", [("monthly_COPS", [2.1, 3.2, 4.3]), ("monthly_temps", ["17 F", "35 F", "47 F"])]
 )

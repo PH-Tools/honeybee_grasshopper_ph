@@ -47,6 +47,8 @@ When the type changes, a wire stays on its node while the node becomes another i
 
 Some inputs keep their name while the value means something else: a `fuel` of 2 is oil for a gas/oil boiler and logs for a wood boiler. Give such an input a `_meaning` for each type (#173). The record then holds `fuel (wood boiler)`, and the value asks to be connected again when the meaning changes. The label on the canvas does not change. Saved files hold the meaning, so when you change its text, add the old `<name> (<meaning>)` to `_former_names`. Do not add a meaning where the codes of the types never overlap and the worker refuses the wrong one: there, a new value in the same panel is enough. `tests/test_changing_inputs.py` fails when the help text of an input changes with the type and nobody decided about its meaning.
 
+A component runs once for each item or branch, and `gh_io.get_component_input_values` returns the values of the current run, from `ghenv.DataAccessManager` (#124). Do not read `VolatileData` for this: it holds the items of every run. A null is `None`, the same as a blank input. In a list input it keeps its place, so a worker that matches lists by position has to refuse it (`check_monthly_points`).
+
 Create PH Equipment takes these functions from `ph_gh_component_io`, the other components from `honeybee_ph_rhino` (#55): change both copies. `tests/test_changing_inputs.py` runs each component on the copy its script imports.
 
 The round-trip:
