@@ -24,6 +24,7 @@ except ImportError as e:
     raise ImportError("\nFailed to import honeybee_energy:\n\t{}".format(e))
 
 try:
+    from honeybee_energy_ph.dwellings import group_rooms_by_dwelling
     from honeybee_energy_ph.load import ph_equipment
     from honeybee_energy_ph.properties.load.process import ProcessPhProperties
 except ImportError as e:
@@ -192,6 +193,23 @@ class GHCompo_AddProcessEquip(object):
 
         return new_process_loads
 
+    def check_for_rooms_of_one_dwelling(self):
+        # type: () -> None
+        """Warn when several HB-Rooms are parts of one dwelling. Each of them still gets all of the equipment."""
+        for room_group in group_rooms_by_dwelling(self.hb_rooms):
+            if len(room_group) == 1:
+                continue
+
+            msg = (
+                "HB-Rooms: {} are parts of ONE dwelling, and each of them gets all of the equipment. WUFI-Passive, "
+                "METr and PHPP will count each appliance {} times for this dwelling. To count it once, connect only "
+                "one of the HB-Rooms.".format(
+                    ", ".join("'{}'".format(r.display_name) for r in room_group), len(room_group)
+                )
+            )
+            print(msg)
+            self.IGH.warning(msg)
+
     def add_process_loads_to_rooms(self, _hb_rooms, _process_loads):
         # type: (list[Room], list[Process]) -> list[Room]
         """Add each of the Process Loads to each of the Rooms."""
@@ -211,6 +229,7 @@ class GHCompo_AddProcessEquip(object):
         if not self.ready:
             return self.hb_rooms
 
+        self.check_for_rooms_of_one_dwelling()
         ph_equipment = self.gather_ph_equipment()
         new_process_loads = self.create_ph_process_load(ph_equipment)
         hb_rooms_ = self.add_process_loads_to_rooms(self.hb_rooms, new_process_loads)
