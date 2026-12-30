@@ -6,6 +6,7 @@ https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/192
 https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/194
 https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/196
 https://github.com/PH-Tools/honeybee_ph/issues/282
+https://github.com/PH-Tools/honeybee_ph/issues/284
 """
 
 from __future__ import annotations
@@ -166,6 +167,48 @@ def test_non_residential_names_the_rooms_with_a_missing_load_and_counts_it_as_0(
     # -- The shaft adds 0 to the totals, but still has its rows for the calculator
     assert [row.split(",")[3] for row in result[1]] == ["-Attic", "-Lobby", "-Office", "-Shaft"]
     assert [float(value) for value in result[2][-1].split(",")] == [0, 365, 0, 0, 0, 0]
+
+
+def _lighting_by_room(result) -> dict[str, tuple[float, float]]:
+    """The lighting power (W/ft2) of each room: from the program row with its program name, and from the totals."""
+    program_data, room_data, totals = result[:3]
+    lighting = {row.split(",")[0]: float(row.split(",")[3]) for row in program_data}
+    assert len(lighting) == len(program_data)  # -- No two program rows with the same name
+    rooms = [row.split(",") for row in room_data]
+    return {
+        room[3]: (lighting[room[0]], float(total.split(",")[0])) for room, total in zip(rooms, totals[1:], strict=True)
+    }
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("lighting_a", ["program", "missing"])
+def test_non_residential_rooms_with_one_program_and_different_loads_get_their_own_program_row(
+    fake_igh, lighting_a, reverse
+):
+    room_a = _room("A") if lighting_a == "program" else _room_without("A", "lighting")
+    room_b = _room("B")
+    room_b.properties.energy.program_type = room_a.properties.energy.program_type
+    lighting = office_program.lighting.duplicate()
+    lighting.watts_per_area *= 2
+    room_b.properties.energy.lighting = lighting
+    rooms = [room_b, room_a] if reverse else [room_a, room_b]
+
+    result = GHCompo_GetPhiusMFNonResidentialLoadData(fake_igh, rooms).run()
+
+    office = office_program.lighting.watts_per_area * 0.09290304  # -- W/ft2
+    expected_a = office if lighting_a == "program" else 0
+    assert len(result[0]) == 2
+    assert _lighting_by_room(result) == {
+        "-A": pytest.approx((expected_a, expected_a)),
+        "-B": pytest.approx((2 * office, 2 * office)),
+    }
+
+
+def test_non_residential_rooms_with_one_program_and_the_same_loads_share_one_program_row(fake_igh):
+    result = GHCompo_GetPhiusMFNonResidentialLoadData(fake_igh, [_room("A"), _room("B")]).run()
+
+    (program_row,) = result[0]
+    assert [program_row.split(",")[0]] + [row.split(",")[0] for row in result[1]] == [office_program.display_name] * 3
 
 
 def test_non_residential_names_a_room_without_spaces_and_loads_only_in_the_spaces_message(fake_igh):
