@@ -7,6 +7,11 @@ import os
 from statistics import mean
 
 try:
+    from typing import Any
+except ImportError:
+    pass  # IronPython 2.7
+
+try:
     from Grasshopper import DataTree  # type: ignore
     from Grasshopper.Kernel.Data import GH_Path  # type: ignore
     from System import Object  # type: ignore
@@ -163,6 +168,17 @@ def get_occupancy_values(_IGH, room_group):
     return num_bedrooms_, num_people_
 
 
+def get_new_load(_load, _load_type, *args):
+    # type: (Any, type, *Any) -> Any
+    """Return a copy of a Honeybee-Energy load, or a new one if the HB-Room's program does not have it.
+
+    The programs of a crawlspace, an attic or a shaft often have no People, lighting or other loads.
+    """
+    if _load is not None:
+        return _load.duplicate()
+    return _load_type(clean_and_id_ep_string("HBPH_SFH_Load"), *args)
+
+
 def set_people(_people, gross_floor_area_m2, num_people, _presence_schedule, _activity_schedule):
     # type: (People, float, float, ScheduleRuleset, ScheduleRuleset) -> People
     """Reset the HBE-People Load Attributes."""
@@ -177,7 +193,7 @@ def set_people(_people, gross_floor_area_m2, num_people, _presence_schedule, _ac
     peak_ppl = num_people
     people_per_m2 = peak_ppl / gross_floor_area_m2
 
-    new_ppl = _people.duplicate()  # type: People #type: ignore
+    new_ppl = get_new_load(_people, People, 0)  # type: People
     new_ppl.identifier = clean_and_id_ep_string("HBPH_SFH_People")
     new_ppl.display_name = "HBPH_SFH_People"
     new_ppl.people_per_area = people_per_m2
@@ -216,7 +232,7 @@ def set_interior_lighting(_lighting, _net_floor_area_ft2, _gross_floor_area_m2, 
     peak_watts_per_m2 = peak_watts / _gross_floor_area_m2
 
     # -- Build the normal HBE-Lighting object
-    hbe_lighting = _lighting.duplicate()  # type: Lighting # type: ignore
+    hbe_lighting = get_new_load(_lighting, Lighting, 0)  # type: Lighting
     hbe_lighting.identifier = clean_and_id_ep_string("HBPH_SFH_Lighting")
     hbe_lighting.display_name = "HBPH_SFH_Lighting"
     hbe_lighting.watts_per_area = peak_watts_per_m2
@@ -238,7 +254,7 @@ def set_zero_MEL(_elec_equip):
     # type: (ElectricEquipment) -> ElectricEquipment
     """Reset the HBE-Electric-Equipment Attributes. All electric equipment should be set using Process-Load objects."""
 
-    hbe_ee = _elec_equip.duplicate()  # type: ElectricEquipment # type: ignore
+    hbe_ee = get_new_load(_elec_equip, ElectricEquipment, 0)  # type: ElectricEquipment
     hbe_ee.identifier = clean_and_id_ep_string("HBPH_SFH_Equipment")
     hbe_ee.display_name = "HBPH_SFH_ElectricEquipment"
     hbe_ee.watts_per_area = 0.0
@@ -251,7 +267,7 @@ def set_infiltration(_infiltration, flow_per_ext_m2=0.0003):
     # type: (Infiltration, float) -> Infiltration
     """Reset the HBE-Infiltration Attributes."""
 
-    hbe_infiltration = _infiltration.duplicate()  # type: Infiltration # type: ignore
+    hbe_infiltration = get_new_load(_infiltration, Infiltration, 0)  # type: Infiltration
     hbe_infiltration.identifier = clean_and_id_ep_string("HBPH_PH_Infiltration")
     hbe_infiltration.display_name = "HBPH_SFH_Infiltration"
     hbe_infiltration.flow_per_exterior_area = flow_per_ext_m2
@@ -263,7 +279,7 @@ def set_infiltration(_infiltration, flow_per_ext_m2=0.0003):
 def set_ventilation(_ventilation):
     # type: (Ventilation) -> Ventilation
     """Reset the HBE-Ventilation Attributes."""
-    hbe_ventilation = _ventilation.duplicate()  # type: Ventilation # type: ignore
+    hbe_ventilation = get_new_load(_ventilation, Ventilation)  # type: Ventilation
     hbe_ventilation.identifier = clean_and_id_ep_string("HBPH_SFH_Ventilation")
     hbe_ventilation.flow_per_person = 0
     hbe_ventilation.flow_per_area = 0
@@ -276,7 +292,7 @@ def set_ventilation(_ventilation):
 def set_setpoint(_setpoint, _heating_schedule, _cooling_schedule, _dehumidifying_setpoint=60):
     # type: (Setpoint, ScheduleRuleset, ScheduleRuleset, float) -> Setpoint
     """Reseet the HBE-Setpoint Attributes."""
-    new_setpoint = _setpoint.duplicate()  # type: Setpoint # type: ignore
+    new_setpoint = get_new_load(_setpoint, Setpoint, _heating_schedule, _cooling_schedule)  # type: Setpoint
     new_setpoint.identifier = clean_and_id_ep_string("HBPH_SFH_Setpoint")
     new_setpoint.heating_schedule = _heating_schedule
     print("Setting Heating Setpoint Schedule: {} C".format(mean(_heating_schedule.values())))
@@ -414,7 +430,8 @@ class GHCompo_CreatePHProgramSingleFamilyHome(object):
         for r in _hb_rooms:
             dup_room = r.duplicate()
             room_e_prop = getattr(dup_room.properties, "energy")  # type: RoomEnergyProperties
-            room_e_prop.people = room_e_prop.people.duplicate()
+            if room_e_prop.people is not None:
+                room_e_prop.people = room_e_prop.people.duplicate()
             dup_rooms_.append(dup_room)
         return dup_rooms_
 
@@ -423,7 +440,11 @@ class GHCompo_CreatePHProgramSingleFamilyHome(object):
         """Get the Gross Floor Area [m2] of a set of HB-Rooms."""
         gross_floor_area_in_rh_doc_units = sum(r.floor_area for r in _hb_rooms)
         if not gross_floor_area_in_rh_doc_units:
-            raise ValueError("Failed to get gross floor area of HB-Rooms?")
+            raise ValueError(
+                "Error: HB-Rooms: {} have no floor area. Add a floor to at least one HB-Room of the dwelling.".format(
+                    ", ".join("'{}'".format(r.display_name) for r in _hb_rooms)
+                )
+            )
         gross_floor_area_m2 = get_area_value_in_unit(self.IGH, gross_floor_area_in_rh_doc_units, "M2")
         return gross_floor_area_m2
 

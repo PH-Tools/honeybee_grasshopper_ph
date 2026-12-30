@@ -12,7 +12,7 @@ from __future__ import annotations
 import pytest
 from honeybee.facetype import face_types
 from honeybee.room import Room
-from honeybee_energy.lib.programtypes import office_program
+from honeybee_energy.lib.programtypes import office_program, plenum_program
 from honeybee_energy.schedule.fixedinterval import ScheduleFixedInterval
 from honeybee_energy.schedule.ruleset import ScheduleRuleset
 from honeybee_energy_ph.properties.load.people import PhDwellings
@@ -170,3 +170,40 @@ def test_a_room_with_several_dwelling_units_warns_that_it_gets_the_loads_of_one(
     assert _hot_water_and_mel(branch[0]) == LOADS_WITHOUT_BEDROOMS
     assert len(fake_igh.warnings) == warnings
     assert all("'Room_0' hold 2 dwelling units" in warning for warning in fake_igh.warnings)
+
+
+def test_a_room_without_loads_in_its_program_gets_the_same_loads_as_another_room(fake_igh):
+    """https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/229"""
+    rooms = [_room("Office", 3.0), _room("Plenum", 3.0)]
+    people = rooms[1].properties.energy.people
+    rooms[1].properties.energy.program_type = plenum_program
+    rooms[1].properties.energy.people = people
+    assert rooms[1].properties.energy.lighting is None
+
+    (office,), (plenum,) = GHCompo_CreatePHProgramSingleFamilyHome(fake_igh, rooms).run().Branches
+
+    def values(room):
+        energy = room.properties.energy
+        return [
+            energy.people.people_per_area,
+            energy.lighting.watts_per_area,
+            energy.electric_equipment.watts_per_area,
+            energy.infiltration.flow_per_exterior_area,
+            energy.ventilation.air_changes_per_hour,
+            energy.setpoint.heating_setpoint,
+            energy.setpoint.cooling_setpoint,
+            energy.service_hot_water.flow_per_area,
+        ]
+
+    assert values(plenum) == values(office)
+
+
+def test_a_dwelling_without_floor_area_gives_an_error_that_names_its_rooms(fake_igh):
+    rooms = _set_occupancy(fake_igh, [0, 0], [0, 0], PhDwellings(1))
+    for room in rooms:
+        for face in room.faces:
+            if face.type == face_types.floor:
+                face.type = face_types.air_boundary
+
+    with pytest.raises(ValueError, match="'Room_0', 'Room_1' have no floor area"):
+        GHCompo_CreatePHProgramSingleFamilyHome(fake_igh, rooms).run()
