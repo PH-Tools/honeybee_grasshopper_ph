@@ -5,6 +5,7 @@ https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/190
 https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/192
 https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/194
 https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/196
+https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/211
 https://github.com/PH-Tools/honeybee_ph/issues/282
 https://github.com/PH-Tools/honeybee_ph/issues/284
 """
@@ -109,6 +110,20 @@ def test_residential_does_not_stop_on_a_non_residential_room_without_spaces(fake
     assert fake_igh.warnings + fake_igh.errors == []
     assert result == GHCompo_GetPhiusMFResidentialLoadData(fake_igh, apartments).run()
     assert result[2] > 0 and result[-1] == apartments
+
+
+@pytest.mark.parametrize(
+    "story, label", [("1, East", "1; East"), ("1, East, Rear", "1; East; Rear"), ("1 East", "1 East"), ("1", "001")]
+)
+def test_residential_story_name_stays_in_one_column(fake_igh, story, label):
+    apartment = _room("Apt_1", story, dwelling=True)
+
+    (row,) = GHCompo_GetPhiusMFResidentialLoadData(fake_igh, [apartment]).run()[0]
+
+    name, floor_area, dwellings, bedrooms = row.split(",")
+    assert name == label
+    assert (float(floor_area), dwellings, bedrooms) == (pytest.approx(172.22, abs=0.01), "1", "0")
+    assert apartment.story == story
 
 
 @pytest.mark.parametrize("names", [["Shaft"], ["Shaft", "Attic"]])
