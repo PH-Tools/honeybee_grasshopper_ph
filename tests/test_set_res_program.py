@@ -198,6 +198,15 @@ def test_a_room_without_loads_in_its_program_gets_the_same_loads_as_another_room
     assert values(plenum) == values(office)
 
 
+def test_a_room_without_people_in_its_program_gets_a_people_load_of_zero(fake_igh):
+    room = Room.from_box("No_Program", 4, 4, 3)
+    assert room.properties.energy.people is None
+
+    ((room,),) = GHCompo_CreatePHProgramSingleFamilyHome(fake_igh, [room]).run().Branches
+
+    assert room.properties.energy.people.people_per_area == 0
+
+
 def test_a_dwelling_without_floor_area_gives_an_error_that_names_its_rooms(fake_igh):
     rooms = _set_occupancy(fake_igh, [0, 0], [0, 0], PhDwellings(1))
     for room in rooms:
