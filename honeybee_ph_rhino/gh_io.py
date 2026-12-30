@@ -822,6 +822,8 @@ def _get_items_of_this_run(ghenv, _index):
     to this run: 'VolatileData' holds those of every run.
     """
     node = ghenv.Component.Params.Input[_index]
+    if str(node.Access) == "tree":
+        return []  # -- Not supported. The input reads as blank, because one item would hide the rest of the tree.
     data_access = ghenv.DataAccessManager
     goo_type = Grasshopper.Kernel.Types.IGH_Goo
     try:

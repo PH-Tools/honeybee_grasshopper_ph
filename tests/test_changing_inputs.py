@@ -418,6 +418,16 @@ def test_a_list_input_reads_one_branch_and_a_null_keeps_its_place(gh_io):
 
 
 @pytest.mark.parametrize("gh_io", GH_IO.values(), ids=GH_IO.keys())
+def test_a_tree_input_is_blank_and_not_its_first_item(gh_io):
+    canvas = Canvas("Create SHW Heater", gh_io)
+    canvas.get_inputs = lambda type_: {2: gh_io.ComponentInput("percent_coverage", _access=2)}
+    canvas.solve("1")
+    canvas.node("percent_coverage").connect_tree(["0.75"], ["0.25"])
+
+    assert canvas.solve("1")["percent_coverage"] is None
+
+
+@pytest.mark.parametrize("gh_io", GH_IO.values(), ids=GH_IO.keys())
 def test_a_list_is_read_in_the_solve_that_makes_its_node_a_list_again(gh_io):
     canvas = Canvas("Create Space Conditioning System", gh_io)
     canvas.solve(MONTHLY)

@@ -243,8 +243,10 @@ def check_monthly_points(_name, _input):
             "rating points.".format(_name, len(_input))
         )
     for value in _input:
-        # -- The unit parser reads a null, or text without a number, as 0
-        if not parser.parse_input(value)[0]:
+        # -- The unit converter turns a null, or text without a number, into 0
+        try:
+            float(parser.parse_input(value)[0])
+        except ValueError:
             raise ValueError(
                 "Error: input for '{}' has a value that is not a number: {}. The COP and temperature values are "
                 "matched by position, so none can be blank.".format(
