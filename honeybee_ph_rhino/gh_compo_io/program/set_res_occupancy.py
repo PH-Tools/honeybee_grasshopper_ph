@@ -71,6 +71,18 @@ def _get_room_floor_area_m2(_hb_room, _IGH):
     return room_floor_area_m2
 
 
+def _one_value_per_room(_values, _count, _missing):
+    # type: (list, int, float) -> list
+    """Return a new list with at least '_count' values. The input list is not changed.
+
+    A single value is applied to every Room. In a longer list that is still too short, each
+    Room without a value gets '_missing': repeating the last value would add people or
+    bedrooms that the user did not enter.
+    """
+    fill = _values[0] if len(_values) == 1 else _missing
+    return list(_values) + [fill] * (_count - len(_values))
+
+
 def set_number_of_bedrooms(_hb_rooms, _num_bedrooms):
     # type: (list[Room], list[int]) -> None
     """Set the number of bedrooms on each HB-Room."""
@@ -222,18 +234,14 @@ class GHCompo_SetResOccupancy(object):
     @property
     def number_bedrooms(self):
         # type: () -> list[int]
-        """Return the number of bedrooms for each room."""
-        if len(self._number_bedrooms) != self.max_input_length:
-            self._number_bedrooms += [self._number_bedrooms[-1]] * (self.max_input_length - 1)
-        return self._number_bedrooms
+        """Return the number of bedrooms for each room. Rooms missing from a list of several values get 0."""
+        return _one_value_per_room(self._number_bedrooms, self.max_input_length, 0)
 
     @property
     def number_people(self):
         # type: () -> list[float]
-        """Return the number of people for each room."""
-        if len(self._number_people) != self.max_input_length:
-            self._number_people += [self._number_people[-1]] * (self.max_input_length - 1)
-        return self._number_people
+        """Return the number of people for each room. Rooms missing from a list of several values get 0."""
+        return _one_value_per_room(self._number_people, self.max_input_length, 0.0)
 
     def duplicate_rooms(self, _hb_rooms):
         # type: (list[Room]) -> list[Room]
