@@ -37,7 +37,7 @@ except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph_rhino:\n\t{}".format(e))
 
 try:
-    from honeybee_ph_rhino.gh_compo_io.program._get_room_data import get_room_floor_area_ft2
+    from honeybee_ph_rhino.gh_compo_io.program._get_room_data import get_num_dwellings, get_room_floor_area_ft2
     from honeybee_ph_rhino.gh_compo_io.program._schedules import SchedulesCollection
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph_rhino:\n\t{}".format(e))
@@ -193,18 +193,23 @@ class GHCompo_AddProcessEquip(object):
 
         return new_process_loads
 
-    def check_for_rooms_of_one_dwelling(self):
+    def check_for_repeated_equipment(self):
         # type: () -> None
-        """Warn when several HB-Rooms are parts of one dwelling. Each of them still gets all of the equipment."""
+        """Warn when a dwelling gets the equipment more often than it has units. The loads do not change.
+
+        Only the HB-Rooms in a certified Building Segment count: PHX does not export the others.
+        """
         for room_group in group_rooms_by_dwelling(self.hb_rooms):
-            if len(room_group) == 1:
+            rooms = [rm for rm in room_group if rm.properties.ph.ph_bldg_segment.is_certified]
+            num_units = max(get_num_dwellings(rooms), 1)
+            if len(rooms) <= num_units:
                 continue
 
             msg = (
-                "HB-Rooms: {} are parts of ONE dwelling, and each of them gets all of the equipment. WUFI-Passive, "
-                "METr and PHPP will count each appliance {} times for this dwelling. To count it once, connect only "
-                "one of the HB-Rooms.".format(
-                    ", ".join("'{}'".format(r.display_name) for r in room_group), len(room_group)
+                "HB-Rooms: {} belong to the same dwelling, with {} dwelling unit(s), and EACH of them gets all of the "
+                "equipment. WUFI-Passive and METr will count it {} times. If that is not what you want, connect only "
+                "{} of these HB-Rooms.".format(
+                    ", ".join("'{}'".format(r.display_name) for r in rooms), num_units, len(rooms), num_units
                 )
             )
             print(msg)
@@ -229,7 +234,7 @@ class GHCompo_AddProcessEquip(object):
         if not self.ready:
             return self.hb_rooms
 
-        self.check_for_rooms_of_one_dwelling()
+        self.check_for_repeated_equipment()
         ph_equipment = self.gather_ph_equipment()
         new_process_loads = self.create_ph_process_load(ph_equipment)
         hb_rooms_ = self.add_process_loads_to_rooms(self.hb_rooms, new_process_loads)
