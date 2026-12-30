@@ -577,6 +577,14 @@ class GHCompo_CreatePHProgramSingleFamilyHome(object):
             if not (get_dwelling_obj(dup_rooms[0]) or num_occupants or num_bedrooms):
                 self.set_empty_room_program(dup_rooms[0])
                 empty_room_names.append(dup_rooms[0].display_name)
+                num_process_loads = len(dup_rooms[0].properties.energy.process_loads)  # type: ignore
+                if num_process_loads:
+                    self.IGH.warning(
+                        "HB-Room: {} already has {} Process Loads defined, and KEEPS them. If they are the appliances "
+                        "of a dwelling, remove them before this component.".format(
+                            dup_rooms[0].display_name, num_process_loads
+                        )
+                    )
                 hb_rooms_.AddRange(dup_rooms, GH_Path(i))
                 continue
 
@@ -629,11 +637,10 @@ class GHCompo_CreatePHProgramSingleFamilyHome(object):
 
         if empty_room_names:
             self.IGH.warning(
-                "HB-Rooms: {} are not in a dwelling and have zero people and bedrooms, so they get NO appliances, "
-                "lighting, miscellaneous loads or hot water. This is right for a crawlspace or a similar room. If "
-                "they are part of a home, use 'HBPH - Set Dwelling' on all the HB-Rooms of the home first.".format(
-                    ", ".join("'{}'".format(name) for name in empty_room_names)
-                )
+                "HB-Rooms: {} are not in a dwelling and have zero people and bedrooms, so this component gives "
+                "them NO appliances, lighting, miscellaneous loads or hot water. This is right for a crawlspace or a "
+                "similar room. If they are part of a home, use 'HBPH - Set Dwelling' on all the HB-Rooms of the home "
+                "first.".format(", ".join("'{}'".format(name) for name in empty_room_names))
             )
 
         return hb_rooms_

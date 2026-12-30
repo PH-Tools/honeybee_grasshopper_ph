@@ -187,6 +187,24 @@ def test_a_room_without_a_dwelling_and_people_gets_no_dwelling_loads(fake_igh, n
     assert "HB-Rooms: '{}' are not in a dwelling".format(room.display_name) in message
 
 
+def test_an_empty_room_loses_its_hot_water_and_warns_about_its_process_loads(fake_igh):
+    """A Room that an earlier run gave the loads of a dwelling."""
+    ((room,),) = (
+        GHCompo_CreatePHProgramSingleFamilyHome(fake_igh, _set_occupancy(fake_igh, [2], [3], None)).run().Branches
+    )
+    (room,) = GHCompo_SetResOccupancy(fake_igh, [0], [0], None, [room]).run()
+    hot_water = room.properties.energy.service_hot_water.flow_per_area
+    assert hot_water > 0 and fake_igh.warnings == []
+
+    ((empty,),) = GHCompo_CreatePHProgramSingleFamilyHome(fake_igh, [room]).run().Branches
+
+    assert _loads(empty) == (0, 0, 0, 8)
+    assert room.properties.energy.service_hot_water.flow_per_area == hot_water
+    kept, no_loads = fake_igh.warnings
+    assert "HB-Room: Room_0 already has 8 Process Loads defined, and KEEPS them" in kept
+    assert "'Room_0' are not in a dwelling" in no_loads
+
+
 @pytest.mark.parametrize(
     "bedrooms, people, dwelling",
     [([2], [0], None), ([2, 0], [3, 0], PhDwellings(1))],
