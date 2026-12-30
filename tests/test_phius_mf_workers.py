@@ -308,6 +308,43 @@ def test_set_residential_loads_does_not_stop_when_no_room_is_a_dwelling(fake_igh
         ]
 
 
+def _apartments(count: int, rooms_each: int, units: int = 1) -> list[Room]:
+    """Apartments with 1 bedroom and 2 people in each unit, entered in the first Room."""
+    rooms = []
+    for i in range(count):
+        dwelling = PhDwellings(units)
+        for j in range(rooms_each):
+            room = _room("Apt_{}_{}".format(i, j), dwelling=True)
+            people_ph = room.properties.energy.people.properties.ph
+            people_ph.dwellings = dwelling
+            if j == 0:
+                people_ph.number_bedrooms, people_ph.number_people = units, 2 * units
+            rooms.append(room)
+    return rooms
+
+
+@pytest.mark.parametrize("count, rooms_each, units", [(1, 1, 1), (3, 1, 1), (1, 3, 1), (3, 2, 1), (1, 1, 4), (2, 2, 3)])
+def test_set_residential_loads_gives_each_dwelling_unit_one_set_of_appliances(fake_igh, count, rooms_each, units):
+    """The quantity and the EnergyPlus loads: https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/227"""
+    rooms = GHCompo_SetPhiusMFResidentialRoomLoads(
+        fake_igh, [], 3000.0, 1000.0, 300.0, 0.0, _apartments(count, rooms_each, units)
+    ).run()
+
+    quantity, kwh = {}, {}
+    for load in (load for room in rooms for load in room.properties.energy.process_loads):
+        name = load.display_name
+        kwh[name] = kwh.get(name, 0) + load.watts * sum(load.schedule.values()) / 1000
+        if load.properties.ph.ph_equipment:
+            quantity[name] = quantity.get(name, 0) + load.properties.ph.ph_equipment.quantity
+
+    total = count * units
+    appliances = {"PhDishwasher": 269, "PhClothesWasher": 120, "PhFridgeFreezer": 445.3, "PhCooktop": 200}
+    assert {name: kwh[name] for name in appliances} == pytest.approx({k: v * total for k, v in appliances.items()})
+    assert kwh["PhClothesDryer"] == pytest.approx(270.4 * total, rel=1e-3)
+    assert {quantity[name] for name in list(appliances) + ["PhClothesDryer"]} == {total}
+    assert (kwh["PhCustomAnnualMEL"], kwh["PhCustomAnnualLighting"]) == pytest.approx((3000, 1300))
+
+
 def test_set_residential_loads_gives_no_warning_when_all_rooms_are_dwellings(fake_igh):
     GHCompo_SetPhiusMFResidentialRoomLoads(fake_igh, [], 100.0, 50.0, 0.0, 0.0, _dwellings()).run()
 

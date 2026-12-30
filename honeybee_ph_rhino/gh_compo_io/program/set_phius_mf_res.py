@@ -24,6 +24,7 @@ except ImportError as e:
     raise ImportError("\nFailed to import honeybee:\n\t{}".format(e))
 
 try:
+    from honeybee_energy_ph.dwellings import group_rooms_by_dwelling
     from honeybee_energy_ph.load import ph_equipment
     from honeybee_energy_ph.properties.load.process import ProcessPhProperties
 except ImportError as e:
@@ -45,6 +46,7 @@ try:
         get_num_dwellings,
         get_num_occupants,
         get_room_floor_area_ft2,
+        get_room_for_ph_equipment,
         room_is_dwelling,
     )
     from honeybee_ph_rhino.gh_compo_io.program._schedules import SchedulesCollection
@@ -139,11 +141,6 @@ class GHCompo_SetPhiusMFResidentialRoomLoads(object):
         self.total_lighting_ext = _total_lighting_ext or 0.0
         self.total_lighting_garage = _total_lighting_garage or 0.0
 
-        self.total_num_hb_rooms = 0
-        self.total_num_occupants = 0.0
-        self.total_num_dwellings = 0
-        self.total_num_bedrooms = 0
-        self.total_floor_area_ft2 = 0.0
         self.schedules = SchedulesCollection(
             os.path.join(folders.python_package_path, "honeybee_ph_standards", "schedules")
         )
@@ -186,82 +183,84 @@ class GHCompo_SetPhiusMFResidentialRoomLoads(object):
         print(msg)
         self.IGH.warning(msg)
 
-    def collect_hb_room_props(self):
-        # type: () -> None
-        """Collect the room properties for the Phius-MF-PhEquipment."""
+    def create_process_load(self, _ph_equip, _watts, _add_ph_equipment=True):
+        # type: (ph_equipment.PhEquipment, float, bool) -> Process
+        """Create the HB-Process-Load object for a PhEquipment."""
+        new_process = Process(
+            identifier=clean_and_id_ep_string("HBPH_Process"),
+            watts=_watts,
+            schedule=self.schedules.get_schedule(_ph_equip.__class__.__name__),
+            fuel_type="Electricity",
+            end_use_category="HBPH_Process",
+            radiant_fraction=0,
+            latent_fraction=0,
+            lost_fraction=0,
+        )
 
-        self.total_num_hb_rooms = len(self.hb_rooms)
-        self.total_num_occupants = sum(get_num_occupants(rm) for rm in self.hb_rooms)
-        self.total_num_dwellings = get_num_dwellings(self.hb_rooms)
-        self.total_num_bedrooms = sum(get_num_bedrooms(rm) for rm in self.hb_rooms)
-        self.total_floor_area_ft2 = sum(get_room_floor_area_ft2(rm, self.IGH) for rm in self.hb_rooms)
-
-    def create_ph_process_load(self, _ph_equipment):
-        # type: (list[ph_equipment.PhEquipment]) -> list[Process]
-        """Create the HB-Process-Load objects for the PhEquipment."""
-
-        new_process_loads = []  # type: list[Process]
-        for ph_equip in _ph_equipment:
-            # -- Create the HB-Process-Load
-            schd = self.schedules.get_schedule(ph_equip.__class__.__name__)
-            watts = ph_equip.annual_avg_wattage(
-                _schedule=schd,
-                _num_occupants=self.total_num_occupants,
-                _num_units=self.total_num_dwellings,
-                _floor_area_ft2=self.total_floor_area_ft2,
-                _num_bedrooms=self.total_num_bedrooms,
-            )
-
-            new_process = Process(
-                identifier=clean_and_id_ep_string("HBPH_Process"),
-                watts=watts,
-                schedule=schd,
-                fuel_type="Electricity",
-                end_use_category="HBPH_Process",
-                radiant_fraction=0,
-                latent_fraction=0,
-                lost_fraction=0,
-            )
-
-            # -- Add the PhEquipment to the new Process Load
-            new_process.display_name = ph_equip.__class__.__name__
+        # -- Add the PhEquipment to the new Process Load
+        new_process.display_name = _ph_equip.__class__.__name__
+        if _add_ph_equipment:
             hbph_prop = getattr(new_process.properties, "ph")  # type: ProcessPhProperties
-            hbph_prop.ph_equipment = ph_equip
-            new_process_loads.append(new_process)
+            hbph_prop.ph_equipment = _ph_equip
+        return new_process
 
-        return new_process_loads
+    def get_full_load_hours(self, _ph_equip):
+        # type: (ph_equipment.PhEquipment) -> float
+        """Return the annual sum of the schedule of a PhEquipment. This is slow: do it once for each PhEquipment."""
+        return sum(self.schedules.get_schedule(_ph_equip.__class__.__name__).values())
 
-    def add_process_loads_to_rooms(self, _hb_rooms, _process_loads):
-        # type: (list[Room], list[Process]) -> list[Room]
-        """Add each of the Process Loads to each of the Rooms."""
+    def get_appliances(self):
+        # type: () -> list[ph_equipment.PhEquipment]
+        """Return the appliances of one dwelling unit: the ones provided, or the Phius default set."""
+        return self.ph_equipment or [default() for default in self.PHIUS_DEFAULTS]
 
-        hb_rooms_ = []  # type: list[Room]
-        for r in _hb_rooms:
-            new_room = r.duplicate()  # type: Room
-            hbe_prop = getattr(new_room.properties, "energy")  # type: RoomEnergyProperties
-            for process_load in _process_loads:
+    def add_appliances(self, _hb_rooms):
+        # type: (list[Room]) -> None
+        """Add one set of the appliances to the HB-Rooms of each dwelling, for each of its units.
+
+        Each HB-Room of the dwelling gets an equal share of the watts. Only one of them gets the PH-Equipment:
+        see 'get_room_for_ph_equipment'.
+        """
+        appliances = [(equip, self.get_full_load_hours(equip)) for equip in self.get_appliances()]
+
+        for room_group in group_rooms_by_dwelling(_hb_rooms):
+            num_units = max(get_num_dwellings(room_group), 1)
+            ph_equipment_room = get_room_for_ph_equipment(room_group)
+            for equip, full_load_hours in appliances:
+                kwh_per_unit = equip.annual_energy_kWh(
+                    _num_occupants=sum(get_num_occupants(rm) for rm in room_group) / num_units,
+                    _num_units=1,
+                    _floor_area_ft2=sum(get_room_floor_area_ft2(rm, self.IGH) for rm in room_group) / num_units,
+                    _num_bedrooms=float(sum(get_num_bedrooms(rm) for rm in room_group)) / num_units,
+                )
+                watts = kwh_per_unit * num_units * 1000 / full_load_hours / len(room_group)
+
+                # -- The copy keeps the identifier, so PHX still finds the same equipment in each dwelling
+                dwelling_equip = equip.duplicate()
+                dwelling_equip.quantity = (equip.quantity or 1) * num_units
+
+                load_with_ph_equipment = self.create_process_load(dwelling_equip, watts)
+                load_only = self.create_process_load(dwelling_equip, watts, _add_ph_equipment=False)
+                for hb_room in room_group:
+                    hbe_prop = getattr(hb_room.properties, "energy")  # type: RoomEnergyProperties
+                    hbe_prop.add_process_load(load_with_ph_equipment if hb_room is ph_equipment_room else load_only)
+
+    def add_mel_and_lighting(self, _hb_rooms):
+        # type: (list[Room]) -> None
+        """Divide the total MEL and lighting evenly, and add them to each HB-Room."""
+        number_of_rooms = len(_hb_rooms)
+        for equip in (
+            build_mel(self.total_mel, number_of_rooms),
+            build_lighting_int(self.total_lighting_int, number_of_rooms),
+            build_lighting_ext(self.total_lighting_ext, number_of_rooms),
+            build_lighting_garage(self.total_lighting_garage, number_of_rooms),
+        ):
+            process_load = self.create_process_load(
+                equip, equip.annual_energy_kWh() * 1000 / self.get_full_load_hours(equip)
+            )
+            for hb_room in _hb_rooms:
+                hbe_prop = getattr(hb_room.properties, "energy")  # type: RoomEnergyProperties
                 hbe_prop.add_process_load(process_load)
-            hb_rooms_.append(new_room)
-
-        return hb_rooms_
-
-    def setup_ph_equipment(self):
-        # type: () -> None
-        """Setup the Phius-MF-PhEquipment for the room loads."""
-
-        # -- Build default MF-PhEquipment if none provided
-        if not self.ph_equipment:
-            self.ph_equipment.append(ph_equipment.PhDishwasher.phius_default())
-            self.ph_equipment.append(ph_equipment.PhClothesWasher.phius_default())
-            self.ph_equipment.append(ph_equipment.PhClothesDryer.phius_default())
-            self.ph_equipment.append(ph_equipment.PhFridgeFreezer.phius_default())
-            self.ph_equipment.append(ph_equipment.PhCooktop.phius_default())
-
-        # -- Build the Phius-MF-PhEquipment
-        self.ph_equipment.append(build_mel(self.total_mel, self.total_num_hb_rooms))
-        self.ph_equipment.append(build_lighting_int(self.total_lighting_int, self.total_num_hb_rooms))
-        self.ph_equipment.append(build_lighting_ext(self.total_lighting_ext, self.total_num_hb_rooms))
-        self.ph_equipment.append(build_lighting_garage(self.total_lighting_garage, self.total_num_hb_rooms))
 
     def run(self):
         # type: () -> list[Room]
@@ -271,9 +270,9 @@ class GHCompo_SetPhiusMFResidentialRoomLoads(object):
 
         self.check_all_rooms_have_people()
         self.check_all_rooms_are_dwellings()
-        self.collect_hb_room_props()
-        self.setup_ph_equipment()
-        new_process_loads = self.create_ph_process_load(self.ph_equipment)
-        hb_rooms_ = self.add_process_loads_to_rooms(self.hb_rooms, new_process_loads)
+
+        hb_rooms_ = [rm.duplicate() for rm in self.hb_rooms]  # type: list[Room]
+        self.add_appliances(hb_rooms_)
+        self.add_mel_and_lighting(hb_rooms_)
 
         return hb_rooms_
