@@ -4,6 +4,7 @@
 https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/218
 https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/216
 https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/217
+https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/222
 """
 
 from __future__ import annotations
@@ -158,3 +159,14 @@ def test_a_room_with_zero_people_goes_through_the_component(fake_igh):
     assert branch[0].properties.energy.people.people_per_area == 0
     assert _hot_water_and_mel(branch[0]) == LOADS_WITHOUT_BEDROOMS
     assert fake_igh.warnings == []
+
+
+@pytest.mark.parametrize("units, warnings", [(1, 0), (2, 1)])
+def test_a_room_with_several_dwelling_units_warns_that_it_gets_the_loads_of_one(fake_igh, units, warnings):
+    rooms = _set_occupancy(fake_igh, [0], [units], PhDwellings(units))
+
+    (branch,) = GHCompo_CreatePHProgramSingleFamilyHome(fake_igh, rooms).run().Branches
+
+    assert _hot_water_and_mel(branch[0]) == LOADS_WITHOUT_BEDROOMS
+    assert len(fake_igh.warnings) == warnings
+    assert all("'Room_0' hold 2 dwelling units" in warning for warning in fake_igh.warnings)
