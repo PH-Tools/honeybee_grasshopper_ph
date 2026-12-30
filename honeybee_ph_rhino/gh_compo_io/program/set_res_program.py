@@ -445,9 +445,10 @@ class GHCompo_CreatePHProgramSingleFamilyHome(object):
 
         msg = (
             "HB-Rooms: {} hold {} dwelling units, but this component gives them the appliances, lighting, "
-            "miscellaneous loads and hot water of ONE unit. Use a separate HB-Room for each dwelling unit. For a "
+            "miscellaneous loads and hot water of ONE unit. Use a separate HB-Room for each dwelling unit. Or, for a "
             "Phius multi-family project, use the 'Get' and 'Set Phius Multi-Family Residential Room Loads' "
-            "components.".format(
+            "components INSTEAD of this one: they set the appliances, lighting and miscellaneous loads, but not the "
+            "hot water.".format(
                 ", ".join("'{}'".format(r.display_name) for r in _room_group), int(dwelling.num_dwellings)
             )
         )
