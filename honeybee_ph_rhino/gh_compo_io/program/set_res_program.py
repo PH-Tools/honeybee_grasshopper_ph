@@ -139,7 +139,8 @@ def get_occupancy_values(_IGH, room_group):
         _IGH.warning(msg)
         for room in rooms_with_hbe_people:
             prop_e = getattr(room.properties, "energy")  # type: RoomEnergyProperties
-            peak_ppl = prop_e.people.people_per_area * get_area_value_in_unit(_IGH, room.floor_area, "M2")
+            floor_area_m2 = convert(room.floor_area, _IGH.get_rhino_areas_unit_name(), "M2") or 0.0
+            peak_ppl = prop_e.people.people_per_area * floor_area_m2
             num_people_ += peak_ppl * mean(prop_e.people.occupancy_schedule.values())  # type: ignore
 
         # -- Keep the bedrooms of a dwelling in which only some of the Rooms were set

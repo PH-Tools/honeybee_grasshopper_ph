@@ -3,6 +3,7 @@
 
 https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/73
 https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/214
+https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/216
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ from honeybee_energy.lib.programtypes import office_program
 from honeybee_energy.schedule.ruleset import ScheduleRuleset
 from honeybee_energy_ph.properties.load.people import PhDwellings
 
+from honeybee_ph_rhino.gh_compo_io.program.get_res_occupancy import GHCompo_GetResOccupancy
 from honeybee_ph_rhino.gh_compo_io.program.set_res_occupancy import GHCompo_SetResOccupancy
 
 PROPERTIES = ["number_bedrooms", "number_people"]
@@ -117,3 +119,17 @@ def test_people_in_a_room_that_cannot_hold_them_name_the_room(fake_igh, make_roo
 
     with pytest.raises(ValueError, match=message):
         component.run()
+
+
+def test_get_occupancy_takes_the_rooms_from_set_res_occupancy_without_floors(fake_igh):
+    rooms = GHCompo_SetResOccupancy(fake_igh, [2, 0], [3, 0], None, _rooms(1) + [_room_without_floors()]).run()
+
+    assert GHCompo_GetResOccupancy(fake_igh, rooms).run() == (2, 3, 0)
+
+
+def test_get_occupancy_reads_the_people_stored_on_a_room_without_floors(fake_igh):
+    room = _room_without_floors()
+    people_ph = room.properties.energy.people.properties.ph
+    people_ph.number_bedrooms, people_ph.number_people, people_ph.dwellings = 1, 2, PhDwellings(1)
+
+    assert GHCompo_GetResOccupancy(fake_igh, [room]).run() == (1, 2, 1)

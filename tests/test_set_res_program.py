@@ -2,11 +2,13 @@
 """'HBPH - Set Residential Program' with zero people, a studio, and Rooms without PH-Style occupancy.
 
 https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/218
+https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/216
 """
 
 from __future__ import annotations
 
 import pytest
+from honeybee.facetype import face_types
 from honeybee.room import Room
 from honeybee_energy.lib.programtypes import office_program
 from honeybee_energy.schedule.ruleset import ScheduleRuleset
@@ -61,6 +63,15 @@ def test_a_room_with_only_a_honeybee_energy_load_uses_the_fallback(fake_igh, peo
     assert values == pytest.approx((bedrooms, people))
     assert len(fake_igh.warnings) == 1
     assert "No PH-Style Occupancy information found" in fake_igh.warnings[0]
+
+
+def test_a_room_without_floors_adds_no_people_to_the_fallback(fake_igh):
+    rooms = [_room("Room", 3.0), _room("Void", 3.0)]
+    for face in rooms[1].faces:
+        if face.type == face_types.floor:
+            face.type = face_types.air_boundary
+
+    assert get_occupancy_values(fake_igh, rooms) == pytest.approx((2, 3))
 
 
 def test_the_fallback_counts_one_person_without_a_bedroom_for_each_dwelling(fake_igh):
