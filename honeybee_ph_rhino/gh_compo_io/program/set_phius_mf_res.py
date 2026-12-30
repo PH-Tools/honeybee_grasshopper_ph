@@ -191,7 +191,7 @@ class GHCompo_SetPhiusMFResidentialRoomLoads(object):
         """Collect the room properties for the Phius-MF-PhEquipment."""
 
         self.total_num_hb_rooms = len(self.hb_rooms)
-        self.total_num_occupants = sum(get_num_occupants(rm, self.IGH) for rm in self.hb_rooms)
+        self.total_num_occupants = sum(get_num_occupants(rm) for rm in self.hb_rooms)
         self.total_num_dwellings = get_num_dwellings(self.hb_rooms)
         self.total_num_bedrooms = sum(get_num_bedrooms(rm) for rm in self.hb_rooms)
         self.total_floor_area_ft2 = sum(get_room_floor_area_ft2(rm, self.IGH) for rm in self.hb_rooms)

@@ -34,7 +34,7 @@ class GHCompo_GetResOccupancy(object):
         if not self.hb_rooms:
             return 0, 0, 0
 
-        total_num_ppl = sum(get_num_occupants(rm, self.IGH) for rm in self.hb_rooms)
+        total_num_ppl = sum(get_num_occupants(rm) for rm in self.hb_rooms)
         total_num_br = sum(get_num_bedrooms(rm) for rm in self.hb_rooms)
         total_num_dwellings = get_num_dwellings(self.hb_rooms)
 
