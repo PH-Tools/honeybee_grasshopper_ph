@@ -22,11 +22,6 @@ except ImportError as e:
     raise ImportError("\nFailed to import honeybee_energy_ph:\n\t{}".format(e))
 
 try:
-    from honeybee_ph_utils.schedule_values import annual_schedule_values
-except ImportError as e:
-    raise ImportError("\nFailed to import honeybee_ph_utils:\n\t{}".format(e))
-
-try:
     from ph_gh_component_io import gh_io
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph_rhino:\n\t{}".format(e))
@@ -73,6 +68,12 @@ def get_avg_occupancy_rate(_hb_room):
     Do not read '.values' here: it is a method on a ScheduleRuleset, but a property on a ScheduleFixedInterval,
     which can also cover only a part of the year.
     """
+    # -- Import here: every component imports this module, and must still load with an older honeybee-ph
+    try:
+        from honeybee_ph_utils.schedule_values import annual_schedule_values
+    except ImportError as e:
+        raise ImportError("\nPlease update honeybee-ph to version 2.0.16 or later:\n\t{}".format(e))
+
     hbe_prop = getattr(_hb_room.properties, "energy")  # type: RoomEnergyProperties
     values = annual_schedule_values(hbe_prop.people.occupancy_schedule)
     return fsum(values) / len(values)

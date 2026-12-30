@@ -9,6 +9,9 @@ https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/217
 
 from __future__ import annotations
 
+import importlib
+import sys
+
 import pytest
 from honeybee.facetype import face_types
 from honeybee.room import Room
@@ -19,6 +22,7 @@ from honeybee_energy.schedule.ruleset import ScheduleRuleset
 from honeybee_energy_ph.properties.load.people import PhDwellings
 from ladybug.dt import Date, Time
 
+from honeybee_ph_rhino.gh_compo_io.program import _get_room_data
 from honeybee_ph_rhino.gh_compo_io.program._get_room_data import get_avg_occupancy_rate
 from honeybee_ph_rhino.gh_compo_io.program.get_res_occupancy import GHCompo_GetResOccupancy
 from honeybee_ph_rhino.gh_compo_io.program.set_res_occupancy import GHCompo_SetResOccupancy
@@ -179,3 +183,13 @@ def test_the_average_occupancy_covers_the_whole_year(fake_igh, schedule, average
     assert get_avg_occupancy_rate(room) == pytest.approx(average)
     (room,) = GHCompo_SetResOccupancy(fake_igh, [1], [2], False, [room]).run()
     assert room.properties.energy.people.people_per_area == pytest.approx(2 / average / 16)
+
+
+def test_an_older_honeybee_ph_stops_only_the_components_that_need_the_average(monkeypatch):
+    """honeybee-ph before 2.0.16 has no 'schedule_values'. Every component imports '_get_room_data'."""
+    monkeypatch.setitem(sys.modules, "honeybee_ph_utils.schedule_values", None)
+
+    module = importlib.reload(_get_room_data)
+
+    with pytest.raises(ImportError, match="update honeybee-ph to version 2.0.16"):
+        module.get_avg_occupancy_rate(_room("Room"))
