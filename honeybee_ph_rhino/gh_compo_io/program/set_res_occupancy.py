@@ -105,6 +105,28 @@ def set_number_of_people(_hb_rooms, _num_people):
     return None
 
 
+def _get_people_per_m2(_hb_room, _total_average_ppl, _total_floor_area_m2):
+    # type: (Room, float, float) -> float
+    """Get the PEAK people per m2 for a Room, from the totals of the Room's 'Group'."""
+    if not _total_average_ppl:
+        return 0.0  # No division: the Room may have no floor area, or a schedule that is always zero
+
+    if not _total_floor_area_m2:
+        raise ValueError(
+            "Error: Room '{}' has no floor area for the people entered for it or its dwelling. "
+            "Add a floor, or enter 0 people.".format(_hb_room.display_name)
+        )
+
+    avg_occ_rate = _get_avg_occ_rate(_hb_room)
+    if not avg_occ_rate:
+        raise ValueError(
+            "Error: The occupancy schedule of Room '{}' is always zero, but people were entered for it or its "
+            "dwelling. Set '_set_res_schedule_' to True, or change the schedule.".format(_hb_room.display_name)
+        )
+
+    return _total_average_ppl / avg_occ_rate / _total_floor_area_m2
+
+
 def set_people_per_m2(_hb_rooms, _IGH):
     # type: (list[Room], gh_io.IGH) -> None
     """Set the HB-Energy 'People' load on each HB-Room.
@@ -137,8 +159,7 @@ def set_people_per_m2(_hb_rooms, _IGH):
 
         # -- Set the 'People' load for each room in the 'Group'
         for hb_room in room_group:
-            total_peak_ppl = total_average_ph_ppl / _get_avg_occ_rate(hb_room)
-            people_per_area = total_peak_ppl / total_floor_area_m2
+            people_per_area = _get_people_per_m2(hb_room, total_average_ph_ppl, total_floor_area_m2)
             room_e_prop = getattr(hb_room.properties, "energy")  # type: RoomEnergyProperties
 
             # Note: we made sure to duplicate the room and the People before
