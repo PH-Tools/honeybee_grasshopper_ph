@@ -151,13 +151,72 @@ def test_the_hot_water_agrees_with_the_building_america_protocols(fake_igh, bedr
     assert _hot_water_and_mel(branch[0])[0] == pytest.approx(gallons, rel=1e-4)
 
 
-def test_a_room_with_zero_people_goes_through_the_component(fake_igh):
-    rooms = _set_occupancy(fake_igh, [0], [0])
+def _loads(room: Room) -> tuple[float, float, float, int]:
+    energy = room.properties.energy
+    hot_water = energy.service_hot_water.flow_per_area if energy.service_hot_water else 0
+    return energy.people.people_per_area, energy.lighting.watts_per_area, hot_water, len(energy.process_loads)
+
+
+def _room_without_floors(igh) -> Room:
+    (room,) = _set_occupancy(igh, [0], [0])
+    for face in room.faces:
+        if face.type == face_types.floor:
+            face.type = face_types.air_boundary
+    return room
+
+
+@pytest.mark.parametrize("name", ["zero entered", "no floors", "no program"])
+def test_a_room_without_a_dwelling_and_people_gets_no_dwelling_loads(fake_igh, name):
+    """https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/221"""
+    make_room = {
+        "zero entered": lambda: _set_occupancy(fake_igh, [0], [0])[0],
+        "no floors": lambda: _room_without_floors(fake_igh),
+        "no program": lambda: Room.from_box("Crawlspace", 4, 4, 3),
+    }
+    room = make_room[name]()
+    (home,) = _set_occupancy(fake_igh, [2], [3], PhDwellings(1))
+    fake_igh.warnings.clear()
+
+    (empty,), (home,) = GHCompo_CreatePHProgramSingleFamilyHome(fake_igh, [room, home]).run().Branches
+
+    assert _loads(empty) == (0, 0, 0, 0)
+    assert empty.properties.energy.lighting.properties.ph.ph_equipment is None
+    assert empty.properties.energy.setpoint.heating_setpoint == pytest.approx(20)
+    assert _loads(home)[3] == 8 and all(_loads(home))
+    (message,) = fake_igh.warnings
+    assert "HB-Rooms: '{}' are not in a dwelling".format(room.display_name) in message
+
+
+def test_an_empty_room_loses_its_hot_water_and_warns_about_its_process_loads(fake_igh):
+    """A Room that an earlier run gave the loads of a dwelling."""
+    ((room,),) = (
+        GHCompo_CreatePHProgramSingleFamilyHome(fake_igh, _set_occupancy(fake_igh, [2], [3], None)).run().Branches
+    )
+    (room,) = GHCompo_SetResOccupancy(fake_igh, [0], [0], None, [room]).run()
+    hot_water = room.properties.energy.service_hot_water.flow_per_area
+    assert hot_water > 0 and fake_igh.warnings == []
+
+    ((empty,),) = GHCompo_CreatePHProgramSingleFamilyHome(fake_igh, [room]).run().Branches
+
+    assert _loads(empty) == (0, 0, 0, 8)
+    assert room.properties.energy.service_hot_water.flow_per_area == hot_water
+    kept, no_loads = fake_igh.warnings
+    assert "HB-Room: Room_0 already has 8 Process Loads defined, and KEEPS them" in kept
+    assert "'Room_0' are not in a dwelling" in no_loads
+
+
+@pytest.mark.parametrize(
+    "bedrooms, people, dwelling",
+    [([2], [0], None), ([2, 0], [3, 0], PhDwellings(1))],
+    ids=["bedrooms without people", "a room with zero people in a dwelling"],
+)
+def test_a_room_of_a_home_keeps_its_loads_with_zero_people(fake_igh, bedrooms, people, dwelling):
+    rooms = _set_occupancy(fake_igh, bedrooms, people, dwelling)
 
     (branch,) = GHCompo_CreatePHProgramSingleFamilyHome(fake_igh, rooms).run().Branches
 
-    assert branch[0].properties.energy.people.people_per_area == 0
-    assert _hot_water_and_mel(branch[0]) == LOADS_WITHOUT_BEDROOMS
+    for room in branch:
+        assert _loads(room)[1] > 0 and _loads(room)[2] > 0 and _loads(room)[3] == 8
     assert fake_igh.warnings == []
 
 
