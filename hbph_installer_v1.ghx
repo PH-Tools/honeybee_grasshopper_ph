@@ -719,7 +719,7 @@ def check_system_setup():
 
 
 def run_pip_command(python_exe, requirement, _env=None):
-    # type: (str, str, dict | None) -&gt; tuple[str, str]
+    # type: (str, str, dict | None) -&gt; tuple[str, str, int]
     """Update or Install a Python library using pip within a python subprocess.
     
     Args:
@@ -733,6 +733,8 @@ def run_pip_command(python_exe, requirement, _env=None):
         * stdout (bytes):
 
         * stderr (bytes): 
+
+        * exit_status (int): 0 if pip worked.
     """
     
     # Set the environment for pip install to fix Rhino-8 issues
@@ -758,7 +760,8 @@ def run_pip_command(python_exe, requirement, _env=None):
     output = process.communicate()
     
     stdout, stderr = output
-    return stdout, stderr
+    # Not 'process.returncode': on MacOS, IronPython never sets it. 'wait' returns the exit status everywhere.
+    return stdout, stderr, process.wait()
 
 def update_pip(python_exe, _env=None):
     # type: (str, Optional[Dict]) -&gt; str
@@ -824,7 +827,8 @@ def find_installed_dist_info(_package_install_folder_name, _min_version, _site_p
     # type: (str, str, str, bool) -&gt; Optional[str]
     """Find a dist-info folder for the package with version &gt;= _min_version, or exactly _min_version.
 
-    This is how the installer knows that pip worked: on MacOS, IronPython does not report pip's exit status.
+    If there is none, pip put the package somewhere else. A folder alone does not show that pip worked:
+    it can be from an earlier installation. See the exit status in 'run_pip_command'.
 
     Returns the folder name if found, or None.
     """
@@ -885,15 +889,23 @@ def pip_install(_package, _lbt_python_exe_path, _lbt_python_package_path, _packa
     print "  _package_install_folder_name=", _package_install_folder_name
     print "  _env['PYTHONHOME']=", _env['PYTHONHOME'] 
     
-    stdout, stderr = run_pip_command(_lbt_python_exe_path, _package, _env=_env)
+    stdout, stderr, exit_status = run_pip_command(_lbt_python_exe_path, _package, _env=_env)
 
-    found_dist = find_installed_dist_info(
-        _package_install_folder_name, package_version, _lbt_python_package_path, _exact=('==' in _package))
+    found_dist = None
+    if exit_status:
+        # -- The package itself can be there already: pip also fails when it cannot install a dependency
+        # -- or an extra (ie: "PHX[all]").
+        print("ERROR: pip stopped with exit status {}".format(exit_status))
+    else:
+        found_dist = find_installed_dist_info(
+            _package_install_folder_name, package_version, _lbt_python_package_path, _exact=('==' in _package))
+        if not found_dist:
+            print("ERROR: Could not find any {}-*.dist-info with version &gt;= {} in {}".format(_package_install_folder_name, package_version, _lbt_python_package_path))
+
     if found_dist:
         print("Package '{}' (&gt;={}) successfully installed to: {} [found: {}]".format(package_name, package_version, _lbt_python_package_path, found_dist))
     else:
         print("ERROR: Package '{}' (&gt;={}) failed to install to: {}".format(package_name, package_version, _lbt_python_package_path))
-        print("ERROR: Could not find any {}-*.dist-info with version &gt;= {} in {}".format(_package_install_folder_name, package_version, _lbt_python_package_path))
         print("ERROR: {}".format(str(stderr)))
         print("ERROR: {}".format(str(stdout)))
 
