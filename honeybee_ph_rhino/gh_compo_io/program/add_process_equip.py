@@ -24,6 +24,7 @@ except ImportError as e:
     raise ImportError("\nFailed to import honeybee_energy:\n\t{}".format(e))
 
 try:
+    from honeybee_energy_ph.dwellings import group_rooms_by_dwelling
     from honeybee_energy_ph.load import ph_equipment
     from honeybee_energy_ph.properties.load.process import ProcessPhProperties
 except ImportError as e:
@@ -36,7 +37,7 @@ except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph_rhino:\n\t{}".format(e))
 
 try:
-    from honeybee_ph_rhino.gh_compo_io.program._get_room_data import get_room_floor_area_ft2
+    from honeybee_ph_rhino.gh_compo_io.program._get_room_data import get_num_dwellings, get_room_floor_area_ft2
     from honeybee_ph_rhino.gh_compo_io.program._schedules import SchedulesCollection
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph_rhino:\n\t{}".format(e))
@@ -192,6 +193,28 @@ class GHCompo_AddProcessEquip(object):
 
         return new_process_loads
 
+    def check_for_repeated_equipment(self):
+        # type: () -> None
+        """Warn when a dwelling gets the equipment more often than it has units. The loads do not change.
+
+        Only the HB-Rooms in a certified Building Segment count: PHX does not export the others.
+        """
+        for room_group in group_rooms_by_dwelling(self.hb_rooms):
+            rooms = [rm for rm in room_group if rm.properties.ph.ph_bldg_segment.is_certified]
+            num_units = max(get_num_dwellings(rooms), 1)
+            if len(rooms) <= num_units:
+                continue
+
+            msg = (
+                "HB-Rooms: {} belong to the same dwelling, with {} dwelling unit(s), and EACH of them gets all of the "
+                "equipment. WUFI-Passive and METr will count it {} times. If that is not what you want, connect only "
+                "{} of these HB-Rooms.".format(
+                    ", ".join("'{}'".format(r.display_name) for r in rooms), num_units, len(rooms), num_units
+                )
+            )
+            print(msg)
+            self.IGH.warning(msg)
+
     def add_process_loads_to_rooms(self, _hb_rooms, _process_loads):
         # type: (list[Room], list[Process]) -> list[Room]
         """Add each of the Process Loads to each of the Rooms."""
@@ -211,6 +234,7 @@ class GHCompo_AddProcessEquip(object):
         if not self.ready:
             return self.hb_rooms
 
+        self.check_for_repeated_equipment()
         ph_equipment = self.gather_ph_equipment()
         new_process_loads = self.create_ph_process_load(ph_equipment)
         hb_rooms_ = self.add_process_loads_to_rooms(self.hb_rooms, new_process_loads)
