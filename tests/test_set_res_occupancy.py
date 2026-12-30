@@ -12,15 +12,21 @@ from honeybee.facetype import face_types
 from honeybee.room import Room
 from honeybee_energy.lib.programtypes import office_program
 from honeybee_energy.schedule.ruleset import ScheduleRuleset
+from honeybee_energy_ph.properties.load.people import PhDwellings
 
 from honeybee_ph_rhino.gh_compo_io.program.set_res_occupancy import GHCompo_SetResOccupancy
 
 PROPERTIES = ["number_bedrooms", "number_people"]
 
 
-def _room(name: str) -> Room:
+def _room(name: str, occupancy: float = 0.5) -> Room:
+    """A Room of 16 m2 with a constant occupancy schedule."""
     room = Room.from_box(name, 4, 4, 3)
     room.properties.energy.program_type = office_program
+    people = room.properties.energy.people.duplicate()
+    people.unlock()
+    people.occupancy_schedule = ScheduleRuleset.from_constant_value("Occupancy_{}".format(occupancy), occupancy)
+    room.properties.energy.people = people
     return room
 
 
@@ -76,12 +82,7 @@ def _room_without_floors() -> Room:
 
 
 def _room_never_occupied() -> Room:
-    room = _room("Closed")
-    people = room.properties.energy.people.duplicate()
-    people.unlock()
-    people.occupancy_schedule = ScheduleRuleset.from_constant_value("Always_Off", 0)
-    room.properties.energy.people = people
-    return room
+    return _room("Closed", occupancy=0)
 
 
 @pytest.mark.parametrize("make_room", [_room_without_floors, _room_never_occupied])
@@ -89,8 +90,19 @@ def test_a_room_with_zero_people_needs_no_floor_area_or_schedule(fake_igh, make_
     rooms = GHCompo_SetResOccupancy(fake_igh, [2, 0], [3, 0], False, _rooms(1) + [make_room()]).run()
 
     densities = [room.properties.energy.people.people_per_area for room in rooms]
-    assert densities[0] > 0
-    assert densities[1] == 0
+    assert densities == pytest.approx([3 / 0.5 / 16, 0])
+
+
+def test_the_rooms_of_a_dwelling_share_its_people_over_its_floor_area(fake_igh):
+    rooms = _rooms(2)
+    dwelling = PhDwellings(1)
+    for room in rooms:
+        room.properties.energy.people.properties.ph.dwellings = dwelling
+
+    rooms = GHCompo_SetResOccupancy(fake_igh, [2, 0], [3, 0], False, rooms).run()
+
+    densities = [room.properties.energy.people.people_per_area for room in rooms]
+    assert densities == pytest.approx([3 / 0.5 / 32, 3 / 0.5 / 32])
 
 
 @pytest.mark.parametrize(
