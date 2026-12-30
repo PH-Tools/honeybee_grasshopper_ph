@@ -18,12 +18,13 @@ from honeybee_ph_rhino._component_info_ import RELEASE_VERSION
 
 ROOT = Path(__file__).resolve().parent.parent
 INSTALLER = ROOT / "hbph_installer.ghx"
+INSTALLER_V1 = ROOT / "hbph_installer_v1.ghx"
 TAG_LINE = re.compile(r"^(\w+_TAG) = '([^']*)'$", re.MULTILINE)
 
 
-def _installer_script() -> str:
+def _installer_script(installer: Path = INSTALLER) -> str:
     """Return the Python source inside the installer's GHPython component."""
-    content = INSTALLER.read_text(encoding="utf-8-sig")
+    content = installer.read_text(encoding="utf-8-sig")
     return html.unescape(re.search(r'<item name="CodeInput"[^>]*>(.*?)</item>', content, re.DOTALL).group(1))
 
 
@@ -45,6 +46,33 @@ def _installer_functions(**namespace) -> dict:
     ):
         exec(re.search(r"^def {}\(.*?(?=^\S(?!:$))".format(name), script, re.DOTALL | re.MULTILINE).group(0), namespace)
     return namespace
+
+
+def _pip_install(installer: Path, exit_status: int):
+    """Return the installer's 'pip_install' function, with a pip that ends with this exit status."""
+
+    class MacPopen:
+        """IronPython on macOS leaves 'returncode' at None. Only 'wait' returns the exit status."""
+
+        returncode = None
+
+        def __init__(self, *_, **__):
+            pass
+
+        def communicate(self):
+            return "", "ERROR: No matching distribution found for xlwings"
+
+        def wait(self):
+            return exit_status
+
+    script = re.sub(r"^( *)print (?!\()(.*)$", r"\1print(\2)", _installer_script(installer), flags=re.MULTILINE)
+    namespace = {
+        "os": SimpleNamespace(name="posix", environ={}, listdir=os.listdir),
+        "subprocess": SimpleNamespace(Popen=MacPopen, PIPE=subprocess.PIPE),
+    }
+    first, last = script.index("def run_pip_command("), script.index("def copy_repo_contents_to_site_packages(")
+    exec(script[first:last], namespace)
+    return namespace["pip_install"]
 
 
 def _update_installer(path: Path, *flags: str) -> subprocess.CompletedProcess:
@@ -191,3 +219,19 @@ def test_each_repo_is_downloaded_from_its_own_tag(tmp_path, monkeypatch):
     for repo, tag in (("honeybee_grasshopper_ph", "v9.8.7"), ("honeybee_grasshopper_ph_plus", "v6.5.4")):
         assert (user_objects / repo / "{}.ghuser".format(repo)).read_text() == tag
     assert [path.name for path in site_packages.iterdir()] == ["PH_GH_Component_IO"]
+
+
+@pytest.mark.parametrize("installer", [INSTALLER, INSTALLER_V1], ids=lambda path: path.stem)
+def test_the_installer_stops_when_pip_fails_on_an_installed_package(tmp_path, installer):
+    """PHX is there already, but pip could not download an extra of 'PHX[all]' (#103)."""
+    (tmp_path / "phx-2.1.81.dist-info").mkdir()
+    with pytest.raises(Exception, match=r"Failed to install PHX\[all\]==2\.1\.81"):
+        _pip_install(installer, exit_status=1)("PHX[all]==2.1.81", "python", str(tmp_path), _env={"PYTHONHOME": ""})
+
+
+@pytest.mark.parametrize("installer", [INSTALLER, INSTALLER_V1], ids=lambda path: path.stem)
+def test_the_installer_accepts_a_pip_that_worked(tmp_path, installer, capsys):
+    """An installer that reads 'returncode' stops every installation on macOS."""
+    (tmp_path / "phx-2.1.81.dist-info").mkdir()
+    _pip_install(installer, exit_status=0)("PHX[all]==2.1.81", "python", str(tmp_path), _env={"PYTHONHOME": ""})
+    assert "successfully installed" in capsys.readouterr().out
