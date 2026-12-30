@@ -3,6 +3,8 @@
 
 """Utility functions for getting room data from the Honeybee-Rooms."""
 
+from math import fsum
+
 try:
     from honeybee.room import Room
 except ImportError as e:
@@ -18,6 +20,11 @@ try:
     from honeybee_energy_ph.properties.load.people import PeoplePhProperties
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_energy_ph:\n\t{}".format(e))
+
+try:
+    from honeybee_ph_utils.schedule_values import annual_schedule_values
+except ImportError as e:
+    raise ImportError("\nFailed to import honeybee_ph_utils:\n\t{}".format(e))
 
 try:
     from ph_gh_component_io import gh_io
@@ -57,6 +64,18 @@ def get_room_floor_area_ft2(_hb_room, _IGH):
     """Get the floor area of the room in ft2."""
 
     return convert(_hb_room.floor_area, _IGH.get_rhino_areas_unit_name(), "FT2") or 0.0
+
+
+def get_avg_occupancy_rate(_hb_room):
+    # type: (Room) -> float
+    """Return the annual average of the occupancy schedule of an HB-Room that has a 'People' load.
+
+    Do not read '.values' here: it is a method on a ScheduleRuleset, but a property on a ScheduleFixedInterval,
+    which can also cover only a part of the year.
+    """
+    hbe_prop = getattr(_hb_room.properties, "energy")  # type: RoomEnergyProperties
+    values = annual_schedule_values(hbe_prop.people.occupancy_schedule)
+    return fsum(values) / len(values)
 
 
 def get_num_occupants(_hb_room):
