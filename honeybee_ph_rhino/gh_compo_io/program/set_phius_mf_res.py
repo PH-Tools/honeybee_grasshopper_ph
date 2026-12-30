@@ -226,12 +226,16 @@ class GHCompo_SetPhiusMFResidentialRoomLoads(object):
         for room_group in group_rooms_by_dwelling(_hb_rooms):
             num_units = max(get_num_dwellings(room_group), 1)
             ph_equipment_room = get_room_for_ph_equipment(room_group)
+            num_occupants = sum(get_num_occupants(rm) for rm in room_group)
+            num_bedrooms = sum(get_num_bedrooms(rm) for rm in room_group)
+            floor_area_ft2 = sum(get_room_floor_area_ft2(rm, self.IGH) for rm in room_group)
+
             for equip, full_load_hours in appliances:
                 kwh_per_unit = equip.annual_energy_kWh(
-                    _num_occupants=sum(get_num_occupants(rm) for rm in room_group) / num_units,
+                    _num_occupants=num_occupants / num_units,
                     _num_units=1,
-                    _floor_area_ft2=sum(get_room_floor_area_ft2(rm, self.IGH) for rm in room_group) / num_units,
-                    _num_bedrooms=float(sum(get_num_bedrooms(rm) for rm in room_group)) / num_units,
+                    _floor_area_ft2=floor_area_ft2 / num_units,
+                    _num_bedrooms=float(num_bedrooms) / num_units,
                 )
                 watts = kwh_per_unit * num_units * 1000 / full_load_hours / len(room_group)
 

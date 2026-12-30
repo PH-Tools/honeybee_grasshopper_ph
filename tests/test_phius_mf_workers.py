@@ -6,19 +6,26 @@ https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/192
 https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/194
 https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/196
 https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/211
+https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/227
 https://github.com/PH-Tools/honeybee_ph/issues/282
 https://github.com/PH-Tools/honeybee_ph/issues/284
 """
 
 from __future__ import annotations
 
+import json
+
 import pytest
+from honeybee.model import Model
 from honeybee.room import Room
 from honeybee_energy.lib.programtypes import office_program
 from honeybee_energy_ph.properties.load.people import PhDwellings
+from honeybee_ph.bldg_segment import BldgSegment
 from honeybee_ph.space import Space, SpaceFloor, SpaceFloorSegment, SpaceVolume
 from ladybug_geometry.geometry3d.face import Face3D
-from ladybug_geometry.geometry3d.pointvector import Point3D
+from ladybug_geometry.geometry3d.pointvector import Point3D, Vector3D
+from PHX.from_HBJSON.create_project import convert_hb_model_to_PhxProject
+from PHX.from_HBJSON.read_HBJSON_file import convert_hbjson_dict_to_hb_model
 
 from honeybee_ph_rhino.gh_compo_io.program._get_room_data import get_num_dwellings
 from honeybee_ph_rhino.gh_compo_io.program.get_phius_mf_nonres_data import GHCompo_GetPhiusMFNonResidentialLoadData
@@ -308,6 +315,9 @@ def test_set_residential_loads_does_not_stop_when_no_room_is_a_dwelling(fake_igh
         ]
 
 
+APPLIANCES = ["PhClothesDryer", "PhClothesWasher", "PhCooktop", "PhDishwasher", "PhFridgeFreezer"]
+
+
 def _apartments(count: int, rooms_each: int, units: int = 1) -> list[Room]:
     """Apartments with 1 bedroom and 2 people in each unit, entered in the first Room."""
     rooms = []
@@ -330,19 +340,46 @@ def test_set_residential_loads_gives_each_dwelling_unit_one_set_of_appliances(fa
         fake_igh, [], 3000.0, 1000.0, 300.0, 0.0, _apartments(count, rooms_each, units)
     ).run()
 
-    quantity, kwh = {}, {}
-    for load in (load for room in rooms for load in room.properties.energy.process_loads):
-        name = load.display_name
-        kwh[name] = kwh.get(name, 0) + load.watts * sum(load.schedule.values()) / 1000
-        if load.properties.ph.ph_equipment:
-            quantity[name] = quantity.get(name, 0) + load.properties.ph.ph_equipment.quantity
+    # -- kWh/yr of each load in one Room, for equal Rooms
+    share = units / rooms_each
+    expected = {
+        "PhDishwasher": 269 * share,
+        "PhClothesWasher": 120 * share,
+        "PhFridgeFreezer": 445.3 * share,
+        "PhCooktop": 200 * share,
+        "PhClothesDryer": 270.43 * share,
+        "PhCustomAnnualMEL": 3000 / len(rooms),
+        "PhCustomAnnualLighting": 1300 / len(rooms),
+    }
+    for i, room in enumerate(rooms):
+        kwh, quantity = {}, {}
+        for load in room.properties.energy.process_loads:
+            name = load.display_name
+            kwh[name] = kwh.get(name, 0) + load.watts * sum(load.schedule.values()) / 1000
+            if load.properties.ph.ph_equipment and not name.startswith("PhCustom"):
+                quantity[name] = load.properties.ph.ph_equipment.quantity
 
-    total = count * units
-    appliances = {"PhDishwasher": 269, "PhClothesWasher": 120, "PhFridgeFreezer": 445.3, "PhCooktop": 200}
-    assert {name: kwh[name] for name in appliances} == pytest.approx({k: v * total for k, v in appliances.items()})
-    assert kwh["PhClothesDryer"] == pytest.approx(270.4 * total, rel=1e-3)
-    assert {quantity[name] for name in list(appliances) + ["PhClothesDryer"]} == {total}
-    assert (kwh["PhCustomAnnualMEL"], kwh["PhCustomAnnualLighting"]) == pytest.approx((3000, 1300))
+        assert kwh == pytest.approx(expected, rel=1e-4)
+        assert quantity == (dict.fromkeys(APPLIANCES, units) if i % rooms_each == 0 else {})
+
+
+def test_set_residential_loads_exports_the_appliances_of_each_dwelling_from_a_certified_room(fake_igh):
+    """Two apartments, each with a first Room outside the certified segment."""
+    basement, building = BldgSegment(), BldgSegment()
+    basement.is_certified = False
+    rooms = _apartments(2, 3)
+    for i, room in enumerate(rooms):
+        room.move(Vector3D(i * 10, 0, 0))
+        room.properties.ph.ph_bldg_segment = building if i % 3 else basement
+
+    rooms = GHCompo_SetPhiusMFResidentialRoomLoads(fake_igh, [], 100.0, 50.0, 0.0, 0.0, rooms).run()
+
+    hbjson = json.loads(json.dumps(Model("m", rooms).to_dict()))
+    project = convert_hb_model_to_PhxProject(convert_hbjson_dict_to_hb_model(hbjson))
+    ((zone,),) = [variant.building.zones for variant in project.variants]
+    names = [type(device).__name__.replace("PhxDevice", "Ph") for device in zone.elec_equipment_collection]
+    quantities = [device.get_quantity() for device in zone.elec_equipment_collection]
+    assert sorted((n, q) for n, q in zip(names, quantities) if "Custom" not in n) == [(n, 2) for n in APPLIANCES]
 
 
 def test_set_residential_loads_gives_no_warning_when_all_rooms_are_dwellings(fake_igh):
