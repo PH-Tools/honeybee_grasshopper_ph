@@ -114,6 +114,16 @@ def test_a_studio_has_one_person_and_the_loads_of_a_dwelling(fake_igh, dwelling)
     assert _hot_water_and_mel(branch[0]) == LOADS_WITHOUT_BEDROOMS
 
 
+@pytest.mark.parametrize("bedrooms, gallons", [(0, 34.61), (2, 57.67), (3, 69.20)])
+def test_the_hot_water_agrees_with_the_building_america_protocols(fake_igh, bedrooms, gallons):
+    """The sum of the end uses in Table 11 of https://docs.nlr.gov/docs/fy14osti/60988.pdf (#223)."""
+    rooms = _set_occupancy(fake_igh, [bedrooms], [bedrooms + 1])
+
+    (branch,) = GHCompo_CreatePHProgramSingleFamilyHome(fake_igh, rooms).run().Branches
+
+    assert _hot_water_and_mel(branch[0])[0] == pytest.approx(gallons, rel=1e-4)
+
+
 def test_a_room_with_zero_people_goes_through_the_component(fake_igh):
     rooms = _set_occupancy(fake_igh, [0], [0])
 
