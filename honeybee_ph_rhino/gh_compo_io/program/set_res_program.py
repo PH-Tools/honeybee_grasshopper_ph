@@ -53,7 +53,10 @@ except ImportError as e:
     raise ImportError("\nFailed to import ph_units:\n\t{}".format(e))
 
 try:
-    from honeybee_ph_rhino.gh_compo_io.program._get_room_data import get_avg_occupancy_rate
+    from honeybee_ph_rhino.gh_compo_io.program._get_room_data import (
+        get_avg_occupancy_rate,
+        get_room_for_ph_equipment,
+    )
     from honeybee_ph_rhino.gh_compo_io.program._schedules import SchedulesCollection
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph_rhino:\n\t{}".format(e))
@@ -337,7 +340,7 @@ def create_phius_default_equipment_set(
     """Create the default Phius Process Loads Set for one HB-Room of a single-family home.
 
     Each HB-Room of the dwelling gets an equal share of the watts. Only one of them can have the PH-Equipment:
-    PHX adds up the quantity of the same equipment in several HB-Rooms, so each copy is one more appliance.
+    see 'get_room_for_ph_equipment'.
     """
     default_ph_equipment = [
         ph_equipment.PhFridgeFreezer.phius_default(),
@@ -496,13 +499,14 @@ class GHCompo_CreatePHProgramSingleFamilyHome(object):
             print("  Number of Bedrooms: {}".format(num_bedrooms))
             print("  Number of Occupants: {}".format(num_occupants))
 
-            # -- Create the Phius default Process Loads (Appliances). Only the first HB-Room gets the PH-Equipment.
-            first_room_process_loads, other_room_process_loads = [
+            # -- Create the Phius default Process Loads (Appliances). Only one HB-Room gets the PH-Equipment.
+            process_loads_with_ph_equipment, process_loads_only = [
                 create_phius_default_equipment_set(
                     self.schedules, num_occupants, num_bedrooms, net_floor_area_ft2, len(dup_rooms), add_ph_equipment
                 )
                 for add_ph_equipment in (True, False)
             ]
+            ph_equipment_room = get_room_for_ph_equipment(dup_rooms)
 
             for rm in dup_rooms:
                 # -- Set the Room's HBE-Program Attributes
@@ -526,7 +530,7 @@ class GHCompo_CreatePHProgramSingleFamilyHome(object):
                     )
                     print(msg)
                     self.IGH.warning(msg)
-                for equip in first_room_process_loads if rm is dup_rooms[0] else other_room_process_loads:
+                for equip in process_loads_with_ph_equipment if rm is ph_equipment_room else process_loads_only:
                     rm_prop_e.add_process_load(equip)
 
             # -- Add to the output DataTrees
