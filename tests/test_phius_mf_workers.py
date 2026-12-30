@@ -195,11 +195,13 @@ def test_non_residential_rooms_with_one_program_and_different_loads_get_their_ow
 
     result = GHCompo_GetPhiusMFNonResidentialLoadData(fake_igh, rooms).run()
 
-    lighting_by_room = _lighting_by_room(result)
+    office = office_program.lighting.watts_per_area * 0.09290304  # -- W/ft2
+    expected_a = office if lighting_a == "program" else 0
     assert len(result[0]) == 2
-    assert lighting_by_room["-A"][0] == lighting_by_room["-A"][1]
-    assert lighting_by_room["-B"][0] == lighting_by_room["-B"][1]
-    assert lighting_by_room["-A"][0] < lighting_by_room["-B"][0]
+    assert _lighting_by_room(result) == {
+        "-A": pytest.approx((expected_a, expected_a)),
+        "-B": pytest.approx((2 * office, 2 * office)),
+    }
 
 
 def test_non_residential_rooms_with_one_program_and_the_same_loads_share_one_program_row(fake_igh):
