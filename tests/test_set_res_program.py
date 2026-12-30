@@ -67,11 +67,16 @@ def test_a_room_with_only_a_honeybee_energy_load_uses_the_fallback(fake_igh, peo
 
 def test_a_room_without_floors_adds_no_people_to_the_fallback(fake_igh):
     rooms = [_room("Room", 3.0), _room("Void", 3.0)]
+    dwelling = PhDwellings(1)
+    for room in rooms:
+        room.properties.energy.people.properties.ph.dwellings = dwelling
     for face in rooms[1].faces:
         if face.type == face_types.floor:
             face.type = face_types.air_boundary
 
-    assert get_occupancy_values(fake_igh, rooms) == pytest.approx((2, 3))
+    (branch,) = GHCompo_CreatePHProgramSingleFamilyHome(fake_igh, rooms).run().Branches
+
+    assert [room.properties.energy.people.people_per_area for room in branch] == pytest.approx([3 / 16, 3 / 16])
 
 
 def test_the_fallback_counts_one_person_without_a_bedroom_for_each_dwelling(fake_igh):
