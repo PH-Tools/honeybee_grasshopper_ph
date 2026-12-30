@@ -63,6 +63,23 @@ def test_a_room_with_only_a_honeybee_energy_load_uses_the_fallback(fake_igh, peo
     assert "No PH-Style Occupancy information found" in fake_igh.warnings[0]
 
 
+def test_the_fallback_counts_one_person_without_a_bedroom_for_each_dwelling(fake_igh):
+    room = _room("Two_Studios", 2.0)
+    room.properties.energy.people.properties.ph.dwellings = PhDwellings(2)
+
+    assert get_occupancy_values(fake_igh, [room]) == pytest.approx((0, 2))
+
+
+def test_the_fallback_keeps_the_bedrooms_entered_in_another_room_of_the_dwelling(fake_igh):
+    dwelling = PhDwellings(1)
+    room_not_set = _room("Not_Set", 2.0)
+    room_not_set.properties.energy.people.properties.ph.dwellings = dwelling
+
+    rooms = _set_occupancy(fake_igh, [2], [0], dwelling) + [room_not_set]
+
+    assert get_occupancy_values(fake_igh, rooms) == pytest.approx((2, 2))
+
+
 def test_a_dwelling_with_zero_people_warns_that_a_studio_has_one(fake_igh):
     rooms = _set_occupancy(fake_igh, [0, 0], [0, 0], PhDwellings(1))
 
@@ -70,6 +87,18 @@ def test_a_dwelling_with_zero_people_warns_that_a_studio_has_one(fake_igh):
     assert len(fake_igh.warnings) == 1
     assert "'Room_0', 'Room_1' has zero people" in fake_igh.warnings[0]
     assert "a studio has 0 bedrooms and 1 person" in fake_igh.warnings[0]
+
+
+def _hot_water_and_mel(room: Room) -> tuple[float, float]:
+    """The hot water [gal/day] and the miscellaneous electric load [kWh/yr] of a Room of 16 m2."""
+    energy = room.properties.energy
+    (mel,) = [load for load in energy.process_loads if load.display_name == "PhPhiusMEL"]
+    gallons = energy.service_hot_water.flow_per_area * 16 * 24 / 3.785412
+    return gallons, mel.watts * sum(mel.schedule.values()) / 1000
+
+
+# The hot water of 0 bedrooms, and 80% of (413 kWh/yr + 0.91 kWh/yr for each ft2)
+LOADS_WITHOUT_BEDROOMS = pytest.approx((34.61, 0.8 * (413 + 0.91 * 172.2226)), rel=1e-4)
 
 
 @pytest.mark.parametrize("dwelling", [None, PhDwellings(1)])
@@ -81,8 +110,8 @@ def test_a_studio_has_one_person_and_the_loads_of_a_dwelling(fake_igh, dwelling)
     energy = branch[0].properties.energy
     assert fake_igh.warnings == []
     assert energy.people.people_per_area == pytest.approx(1 / 16)
-    assert energy.service_hot_water.flow_per_area > 0
     assert len(energy.process_loads) == 8
+    assert _hot_water_and_mel(branch[0]) == LOADS_WITHOUT_BEDROOMS
 
 
 def test_a_room_with_zero_people_goes_through_the_component(fake_igh):
@@ -91,4 +120,5 @@ def test_a_room_with_zero_people_goes_through_the_component(fake_igh):
     (branch,) = GHCompo_CreatePHProgramSingleFamilyHome(fake_igh, rooms).run().Branches
 
     assert branch[0].properties.energy.people.people_per_area == 0
+    assert _hot_water_and_mel(branch[0]) == LOADS_WITHOUT_BEDROOMS
     assert fake_igh.warnings == []

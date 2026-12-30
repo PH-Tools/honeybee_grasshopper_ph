@@ -120,6 +120,7 @@ def get_occupancy_values(_IGH, room_group):
     num_bedrooms_ = 0
     num_people_ = 0
     rooms_with_hbe_people = []  # type: list[Room]
+    dwelling = get_dwelling_obj(room_group[0])
 
     # -- Try and get the PH-Style Occupancy, if it is set
     for room in room_group:
@@ -141,9 +142,11 @@ def get_occupancy_values(_IGH, room_group):
             peak_ppl = prop_e.people.people_per_area * get_area_value_in_unit(_IGH, room.floor_area, "M2")
             num_people_ += peak_ppl * mean(prop_e.people.occupancy_schedule.values())  # type: ignore
 
-        num_bedrooms_ = max(num_people_ - 1, 0)
+        # -- Keep the bedrooms of a dwelling in which only some of the Rooms were set
+        num_dwellings = dwelling.num_dwellings if dwelling else 1
+        num_bedrooms_ = num_bedrooms_ or max(num_people_ - num_dwellings, 0)
 
-    if not num_people_ and get_dwelling_obj(room_group[0]):
+    if not num_people_ and dwelling:
         _IGH.warning(
             "The dwelling with HB-Rooms: {} has zero people. Phius counts the number of bedrooms + 1 for each "
             "dwelling, so a studio has 0 bedrooms and 1 person. Use 'HBPH - Set Res Occupancy' before this "
