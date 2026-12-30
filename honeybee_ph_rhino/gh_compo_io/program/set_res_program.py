@@ -300,7 +300,7 @@ def set_shw(_shw, _num_bedrooms, _gross_floor_area_m2, _schedule):
 
     gallons_per_day_clothes_washer = 2.35 + 0.78 * _num_bedrooms
     gallons_per_day_dishwasher = 2.26 + 0.75 * _num_bedrooms
-    gallons_per_day_shower = 14 + 1.17 * _num_bedrooms
+    gallons_per_day_shower = 14 + 4.67 * _num_bedrooms
     gallons_per_day_bath = 3.5 + 1.17 * _num_bedrooms
     gallons_per_day_sinks = 12.5 + 4.16 * _num_bedrooms
     gallons_per_day_combined = (
