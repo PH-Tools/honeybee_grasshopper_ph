@@ -38,7 +38,7 @@ except ImportError as e:
     raise ImportError("\nFailed to import honeybee_energy:\n\t{}".format(e))
 
 try:
-    from honeybee_energy_ph.dwellings import group_rooms_by_dwelling
+    from honeybee_energy_ph.dwellings import get_dwelling_obj, group_rooms_by_dwelling
     from honeybee_energy_ph.load import ph_equipment
     from honeybee_energy_ph.properties.load.lighting import LightingPhProperties
     from honeybee_energy_ph.properties.load.people import PeoplePhProperties
@@ -108,8 +108,19 @@ def get_area_value_in_unit(_IGH, _input, _target_unit):
 
 def get_occupancy_values(_IGH, room_group):
     # type: (gh_io.IGH, list[Room]) -> tuple[float, float]
+    """Return the total number of bedrooms and people of a dwelling, or of a Room without a dwelling.
+
+    Phius counts bedrooms + 1 people per dwelling, so a studio is 0 bedrooms and 1 person. Zero
+    bedrooms therefore never means an empty dwelling: only the number of people does.
+
+    A Room holds no mark for 'nothing entered', since the PH-Style number of people starts at 0.
+    'HBPH - Set Res Occupancy' with zero people also sets the HB-Energy 'people_per_area' to 0,
+    so the HB-Energy load is only used where it is not 0.
+    """
     num_bedrooms_ = 0
     num_people_ = 0
+    rooms_with_hbe_people = []  # type: list[Room]
+    dwelling = get_dwelling_obj(room_group[0])
 
     # -- Try and get the PH-Style Occupancy, if it is set
     for room in room_group:
@@ -119,19 +130,30 @@ def get_occupancy_values(_IGH, room_group):
         pp_prop_ph = getattr(prop_e.people.properties, "ph")  # type: PeoplePhProperties
         num_bedrooms_ += pp_prop_ph.number_bedrooms
         num_people_ += pp_prop_ph.number_people
+        if prop_e.people.people_per_area:
+            rooms_with_hbe_people.append(room)
 
     # -- If no PH-Style info, try and use the HBE-Style Occupancy information to determine the right values
-    if not num_people_:
+    if not num_people_ and rooms_with_hbe_people:
         msg = "No PH-Style Occupancy information found. Using HB-Energy-Occupancy information instead."
         _IGH.warning(msg)
-        for room in room_group:
+        for room in rooms_with_hbe_people:
             prop_e = getattr(room.properties, "energy")  # type: RoomEnergyProperties
-            if not prop_e.people:
-                continue
             peak_ppl = prop_e.people.people_per_area * get_area_value_in_unit(_IGH, room.floor_area, "M2")
             num_people_ += peak_ppl * mean(prop_e.people.occupancy_schedule.values())  # type: ignore
 
-        num_bedrooms_ = abs(num_people_ - 1) or 1
+        # -- Keep the bedrooms of a dwelling in which only some of the Rooms were set
+        num_dwellings = dwelling.num_dwellings if dwelling else 1
+        num_bedrooms_ = num_bedrooms_ or max(num_people_ - num_dwellings, 0)
+
+    if not num_people_ and dwelling:
+        _IGH.warning(
+            "The dwelling with HB-Rooms: {} has zero people. Phius counts the number of bedrooms + 1 for each "
+            "dwelling, so a studio has 0 bedrooms and 1 person. Use 'HBPH - Set Res Occupancy' before this "
+            "component to set the number of people.".format(
+                ", ".join("'{}'".format(r.display_name) for r in room_group)
+            )
+        )
 
     return num_bedrooms_, num_people_
 
