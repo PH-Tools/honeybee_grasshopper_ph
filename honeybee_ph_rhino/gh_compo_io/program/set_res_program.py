@@ -436,6 +436,24 @@ class GHCompo_CreatePHProgramSingleFamilyHome(object):
         net_floor_area_ft2 = get_area_value_in_unit(self.IGH, net_floor_area_in_rh_doc_units, "FT2")
         return net_floor_area_ft2
 
+    def check_for_one_dwelling_unit(self, _room_group):
+        # type: (list[Room]) -> None
+        """Warn about HB-Rooms that hold several dwelling units. They still get the loads of one unit."""
+        dwelling = get_dwelling_obj(_room_group[0])
+        if not dwelling or dwelling.num_dwellings <= 1:
+            return
+
+        msg = (
+            "HB-Rooms: {} hold {} dwelling units, but this component gives them the appliances, lighting, "
+            "miscellaneous loads and hot water of ONE unit. Use a separate HB-Room for each dwelling unit. For a "
+            "Phius multi-family project, use the 'Get' and 'Set Phius Multi-Family Residential Room Loads' "
+            "components.".format(
+                ", ".join("'{}'".format(r.display_name) for r in _room_group), int(dwelling.num_dwellings)
+            )
+        )
+        print(msg)
+        self.IGH.warning(msg)
+
     def set_room_program(self, _hb_room, _gross_floor_area_m2, _net_floor_area_ft2, _num_occupants, _num_bedrooms):
         # type: (Room, float, float, float, float) -> None
         """Set the ProgramType values on a single HB-Room.
@@ -487,6 +505,7 @@ class GHCompo_CreatePHProgramSingleFamilyHome(object):
         room_groups = group_rooms_by_dwelling(self.hb_rooms)
         for i, room_group in enumerate(room_groups):
             dup_rooms = self.duplicate_rooms(room_group)
+            self.check_for_one_dwelling_unit(dup_rooms)
 
             # -- Figure out the reference values to use for this whole Dwelling
             gross_floor_area_m2 = self.get_gross_floor_area(dup_rooms)
