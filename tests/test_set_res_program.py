@@ -3,6 +3,7 @@
 
 https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/218
 https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/216
+https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/217
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ import pytest
 from honeybee.facetype import face_types
 from honeybee.room import Room
 from honeybee_energy.lib.programtypes import office_program
+from honeybee_energy.schedule.fixedinterval import ScheduleFixedInterval
 from honeybee_energy.schedule.ruleset import ScheduleRuleset
 from honeybee_energy_ph.properties.load.people import PhDwellings
 
@@ -63,6 +65,14 @@ def test_a_room_with_only_a_honeybee_energy_load_uses_the_fallback(fake_igh, peo
     assert values == pytest.approx((bedrooms, people))
     assert len(fake_igh.warnings) == 1
     assert "No PH-Style Occupancy information found" in fake_igh.warnings[0]
+
+
+def test_the_fallback_uses_the_average_of_a_fixed_interval_schedule(fake_igh):
+    room = _room("Room", 6.0)
+    room.properties.energy.people.unlock()
+    room.properties.energy.people.occupancy_schedule = ScheduleFixedInterval("Half", [1, 0] * 4380)
+
+    assert get_occupancy_values(fake_igh, [room]) == pytest.approx((2, 3))
 
 
 def test_a_room_without_floors_adds_no_people_to_the_fallback(fake_igh):

@@ -53,6 +53,7 @@ except ImportError as e:
     raise ImportError("\nFailed to import ph_units:\n\t{}".format(e))
 
 try:
+    from honeybee_ph_rhino.gh_compo_io.program._get_room_data import get_avg_occupancy_rate
     from honeybee_ph_rhino.gh_compo_io.program._schedules import SchedulesCollection
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph_rhino:\n\t{}".format(e))
@@ -141,7 +142,7 @@ def get_occupancy_values(_IGH, room_group):
             prop_e = getattr(room.properties, "energy")  # type: RoomEnergyProperties
             floor_area_m2 = convert(room.floor_area, _IGH.get_rhino_areas_unit_name(), "M2") or 0.0
             peak_ppl = prop_e.people.people_per_area * floor_area_m2
-            num_people_ += peak_ppl * mean(prop_e.people.occupancy_schedule.values())  # type: ignore
+            num_people_ += peak_ppl * get_avg_occupancy_rate(room)
 
         # -- Keep the bedrooms of a dwelling in which only some of the Rooms were set
         num_dwellings = dwelling.num_dwellings if dwelling else 1

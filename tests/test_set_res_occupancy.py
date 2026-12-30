@@ -1,20 +1,29 @@
 # -*- coding: utf-8 -*-
-"""'HBPH - Set Res Occupancy' with fewer values than HB Rooms, and with Rooms that cannot hold people.
+"""'HBPH - Set Res Occupancy' with fewer values than HB Rooms, Rooms that cannot hold people, and any schedule.
 
 https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/73
 https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/214
 https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/216
+https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/217
 """
 
 from __future__ import annotations
+
+import importlib
+import sys
 
 import pytest
 from honeybee.facetype import face_types
 from honeybee.room import Room
 from honeybee_energy.lib.programtypes import office_program
+from honeybee_energy.schedule.day import ScheduleDay
+from honeybee_energy.schedule.fixedinterval import ScheduleFixedInterval
 from honeybee_energy.schedule.ruleset import ScheduleRuleset
 from honeybee_energy_ph.properties.load.people import PhDwellings
+from ladybug.dt import Date, Time
 
+from honeybee_ph_rhino.gh_compo_io.program import _get_room_data
+from honeybee_ph_rhino.gh_compo_io.program._get_room_data import get_avg_occupancy_rate
 from honeybee_ph_rhino.gh_compo_io.program.get_res_occupancy import GHCompo_GetResOccupancy
 from honeybee_ph_rhino.gh_compo_io.program.set_res_occupancy import GHCompo_SetResOccupancy
 
@@ -29,6 +38,14 @@ def _room(name: str, occupancy: float = 0.5) -> Room:
     people.unlock()
     people.occupancy_schedule = ScheduleRuleset.from_constant_value("Occupancy_{}".format(occupancy), occupancy)
     room.properties.energy.people = people
+    return room
+
+
+def _room_with_schedule(schedule: ScheduleRuleset | ScheduleFixedInterval) -> Room:
+    room = _room("Scheduled")
+    people = room.properties.energy.people
+    people.unlock()
+    people.occupancy_schedule = schedule
     return room
 
 
@@ -87,7 +104,13 @@ def _room_never_occupied() -> Room:
     return _room("Closed", occupancy=0)
 
 
-@pytest.mark.parametrize("make_room", [_room_without_floors, _room_never_occupied])
+def _room_never_occupied_fixed_interval() -> Room:
+    room = _room_with_schedule(ScheduleFixedInterval("Closed", [0] * 8760))
+    room.display_name = "Closed"
+    return room
+
+
+@pytest.mark.parametrize("make_room", [_room_without_floors, _room_never_occupied, _room_never_occupied_fixed_interval])
 def test_a_room_with_zero_people_needs_no_floor_area_or_schedule(fake_igh, make_room):
     rooms = GHCompo_SetResOccupancy(fake_igh, [2, 0], [3, 0], False, _rooms(1) + [make_room()]).run()
 
@@ -112,6 +135,7 @@ def test_the_rooms_of_a_dwelling_share_its_people_over_its_floor_area(fake_igh):
     [
         (_room_without_floors, "'Void' has no floor area"),
         (_room_never_occupied, "schedule of Room 'Closed' is always zero"),
+        (_room_never_occupied_fixed_interval, "schedule of Room 'Closed' is always zero"),
     ],
 )
 def test_people_in_a_room_that_cannot_hold_them_name_the_room(fake_igh, make_room, message):
@@ -133,3 +157,39 @@ def test_get_occupancy_reads_the_people_stored_on_a_room_without_floors(fake_igh
     people_ph.number_bedrooms, people_ph.number_people, people_ph.dwellings = 1, 2, PhDwellings(1)
 
     assert GHCompo_GetResOccupancy(fake_igh, [room]).run() == (1, 2, 1)
+
+
+def _occupied_from(hour: int, minute: int) -> ScheduleRuleset:
+    """A ruleset that is 0 until a time of each day, and 1 after it."""
+    return ScheduleRuleset("Ruleset", ScheduleDay("Day", [0, 1], [Time(0, 0), Time(hour, minute)]))
+
+
+@pytest.mark.parametrize(
+    "schedule, average",
+    [
+        (_occupied_from(18, 0), 6 / 24),
+        (_occupied_from(18, 30), 5.5 / 24),
+        (ScheduleFixedInterval("Year", [0.5] * 8760), 0.5),
+        (ScheduleFixedInterval("Quarter_Hours", [1, 0, 0, 0] * 8760, timestep=4), 0.25),
+        (ScheduleFixedInterval("January", [1] * 31 * 24, placeholder_value=0.2), (31 + 334 * 0.2) / 365),
+        (ScheduleFixedInterval("March", [1] * 31 * 24, start_date=Date(3, 1)), 31 / 365),
+        (ScheduleFixedInterval("Quarter_Hours_in_January", [1] * 31 * 96, timestep=4), 31 / 365),
+    ],
+    ids=lambda value: getattr(value, "identifier", None),
+)
+def test_the_average_occupancy_covers_the_whole_year(fake_igh, schedule, average):
+    room = _room_with_schedule(schedule)
+
+    assert get_avg_occupancy_rate(room) == pytest.approx(average)
+    (room,) = GHCompo_SetResOccupancy(fake_igh, [1], [2], False, [room]).run()
+    assert room.properties.energy.people.people_per_area == pytest.approx(2 / average / 16)
+
+
+def test_an_older_honeybee_ph_stops_only_the_components_that_need_the_average(monkeypatch):
+    """honeybee-ph before 2.0.16 has no 'schedule_values'. Every component imports '_get_room_data'."""
+    monkeypatch.setitem(sys.modules, "honeybee_ph_utils.schedule_values", None)
+
+    module = importlib.reload(_get_room_data)
+
+    with pytest.raises(ImportError, match="update honeybee-ph to version 2.0.16"):
+        module.get_avg_occupancy_rate(_room("Room"))

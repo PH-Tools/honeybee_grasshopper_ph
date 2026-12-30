@@ -5,7 +5,6 @@
 
 import os
 from contextlib import contextmanager
-from statistics import mean
 
 try:
     from typing import Generator
@@ -37,6 +36,11 @@ except ImportError as e:
     raise ImportError("\nFailed to import honeybee_energy_ph:\n\t{}".format(e))
 
 try:
+    from honeybee_ph_rhino.gh_compo_io.program._get_room_data import get_avg_occupancy_rate
+except ImportError as e:
+    raise ImportError("\nFailed to import honeybee_ph_rhino:\n\t{}".format(e))
+
+try:
     from ph_gh_component_io import gh_io
 except ImportError:
     raise ImportError("\nFailed to import ph_gh_component_io")
@@ -54,13 +58,6 @@ def unlocked(_hbe_people):
     _hbe_people.unlock()  # type: ignore
     yield _hbe_people
     _hbe_people.lock()  # type: ignore
-
-
-def _get_avg_occ_rate(_hb_room):
-    # type: (Room) -> float
-    """Get the HBE-People Occupancy-Schedule average annual value."""
-    hbe_prop = getattr(_hb_room.properties, "energy")  # type: RoomEnergyProperties
-    return mean(hbe_prop.people.occupancy_schedule.values())  # type: ignore
 
 
 def _get_room_floor_area_m2(_hb_room, _IGH):
@@ -117,7 +114,7 @@ def _get_people_per_m2(_hb_room, _total_average_ppl, _total_floor_area_m2):
             "Add a floor, or enter 0 people.".format(_hb_room.display_name)
         )
 
-    avg_occ_rate = _get_avg_occ_rate(_hb_room)
+    avg_occ_rate = get_avg_occupancy_rate(_hb_room)
     if not avg_occ_rate:
         raise ValueError(
             "Error: The occupancy schedule of Room '{}' is always zero, but people were entered for it or its "
