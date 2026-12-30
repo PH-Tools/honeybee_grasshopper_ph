@@ -250,6 +250,25 @@ def set_interior_lighting(_lighting, _net_floor_area_ft2, _gross_floor_area_m2, 
     return hbe_lighting
 
 
+def set_zero_lighting(_schedule):
+    # type: (ScheduleRuleset) -> Lighting
+    """Return a new HBE-Lighting with zero watts. It is not a copy, which would keep any PH-Equipment."""
+    hbe_lighting = Lighting(clean_and_id_ep_string("HBPH_SFH_Lighting"), 0, _schedule)
+    hbe_lighting.display_name = "HBPH_SFH_Lighting"
+    return hbe_lighting
+
+
+def set_zero_shw(_shw):
+    # type: (ServiceHotWater | None) -> ServiceHotWater | None
+    """Return a copy of the HBE-ServiceHotWater with zero flow, or None if there is none."""
+    if _shw is None:
+        return None
+    hbe_shw = _shw.duplicate()  # type: ServiceHotWater # type: ignore
+    hbe_shw.identifier = clean_and_id_ep_string("HBPH_SFH_ServiceHotWater")
+    hbe_shw.flow_per_area = 0
+    return hbe_shw
+
+
 def set_zero_MEL(_elec_equip):
     # type: (ElectricEquipment) -> ElectricEquipment
     """Reset the HBE-Electric-Equipment Attributes. All electric equipment should be set using Process-Load objects."""
@@ -476,6 +495,35 @@ class GHCompo_CreatePHProgramSingleFamilyHome(object):
         print(msg)
         self.IGH.warning(msg)
 
+    def set_room_conditions(self, _hb_prop_e):
+        # type: (RoomEnergyProperties) -> None
+        """Set the ProgramType values that are the same for every HB-Room, in a dwelling or not."""
+        _hb_prop_e.electric_equipment = set_zero_MEL(_hb_prop_e.electric_equipment)
+        _hb_prop_e.infiltration = set_infiltration(_hb_prop_e.infiltration)
+        _hb_prop_e.ventilation = set_ventilation(_hb_prop_e.ventilation)
+        _hb_prop_e.setpoint = set_setpoint(
+            _hb_prop_e.setpoint,
+            self.schedules.heating_setpoint,
+            self.schedules.cooling_setpoint,
+        )
+
+    def set_empty_room_program(self, _hb_room):
+        # type: (Room) -> None
+        """Set the ProgramType values on an HB-Room that is not a dwelling and has no people, like a crawlspace.
+
+        It gets no people, lighting, hot water or appliances. This needs no floor area.
+        """
+        print("- " * 25)
+        print("Setting NO dwelling loads for HB-Room: {}".format(_hb_room.display_name))
+
+        hb_prop_e = getattr(_hb_room.properties, "energy")  # type: RoomEnergyProperties
+        hb_prop_e.people = set_people(
+            hb_prop_e.people, 1.0, 0, self.schedules.occupancy_presence, self.schedules.occupancy_activity
+        )
+        hb_prop_e.lighting = set_zero_lighting(self.schedules.lighting)
+        hb_prop_e.service_hot_water = set_zero_shw(hb_prop_e.service_hot_water)
+        self.set_room_conditions(hb_prop_e)
+
     def set_room_program(self, _hb_room, _gross_floor_area_m2, _net_floor_area_ft2, _num_occupants, _num_bedrooms):
         # type: (Room, float, float, float, float) -> None
         """Set the ProgramType values on a single HB-Room.
@@ -500,14 +548,7 @@ class GHCompo_CreatePHProgramSingleFamilyHome(object):
             _gross_floor_area_m2,
             self.schedules.lighting,
         )
-        hb_prop_e.electric_equipment = set_zero_MEL(hb_prop_e.electric_equipment)
-        hb_prop_e.infiltration = set_infiltration(hb_prop_e.infiltration)
-        hb_prop_e.ventilation = set_ventilation(hb_prop_e.ventilation)
-        hb_prop_e.setpoint = set_setpoint(
-            hb_prop_e.setpoint,
-            self.schedules.heating_setpoint,
-            self.schedules.cooling_setpoint,
-        )
+        self.set_room_conditions(hb_prop_e)
         hb_prop_e.service_hot_water = set_shw(
             hb_prop_e.service_hot_water,
             _num_bedrooms,
@@ -524,15 +565,24 @@ class GHCompo_CreatePHProgramSingleFamilyHome(object):
         if not self.ready:
             return hb_rooms_
 
+        empty_room_names = []  # type: list[str]
         room_groups = group_rooms_by_dwelling(self.hb_rooms)
         for i, room_group in enumerate(room_groups):
             dup_rooms = self.duplicate_rooms(room_group)
             self.check_for_one_dwelling_unit(dup_rooms)
 
+            num_bedrooms, num_occupants = get_occupancy_values(self.IGH, dup_rooms)
+
+            # -- A Room with bedrooms is part of a home, also when nobody lives in it
+            if not (get_dwelling_obj(dup_rooms[0]) or num_occupants or num_bedrooms):
+                self.set_empty_room_program(dup_rooms[0])
+                empty_room_names.append(dup_rooms[0].display_name)
+                hb_rooms_.AddRange(dup_rooms, GH_Path(i))
+                continue
+
             # -- Figure out the reference values to use for this whole Dwelling
             gross_floor_area_m2 = self.get_gross_floor_area(dup_rooms)
             net_floor_area_ft2 = self.get_net_floor_area(dup_rooms)
-            num_bedrooms, num_occupants = get_occupancy_values(self.IGH, dup_rooms)
 
             print("Room Group {}:".format(i))
             print("  Gross Floor Area [m2]: {:.4f}".format(gross_floor_area_m2))
@@ -576,5 +626,14 @@ class GHCompo_CreatePHProgramSingleFamilyHome(object):
 
             # -- Add to the output DataTrees
             hb_rooms_.AddRange(dup_rooms, GH_Path(i))
+
+        if empty_room_names:
+            self.IGH.warning(
+                "HB-Rooms: {} are not in a dwelling and have zero people and bedrooms, so they get NO appliances, "
+                "lighting, miscellaneous loads or hot water. This is right for a crawlspace or a similar room. If "
+                "they are part of a home, use 'HBPH - Set Dwelling' on all the HB-Rooms of the home first.".format(
+                    ", ".join("'{}'".format(name) for name in empty_room_names)
+                )
+            )
 
         return hb_rooms_

@@ -96,6 +96,18 @@ def test_a_first_room_outside_the_certified_segment_does_not_take_the_appliances
     assert list(_quantities(project).values()) == [1] * 9
 
 
+def test_a_crawlspace_adds_no_appliances_to_the_export(fake_igh):
+    """https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/221"""
+    segment = BldgSegment()
+    dwellings = _dwellings(fake_igh, 1, 2, [segment, segment])
+    crawlspace = Room.from_box("Crawlspace", 4, 4, 3)
+    crawlspace.move(Vector3D(0, 0, -10))
+    crawlspace.properties.ph.ph_bldg_segment = segment
+    ((crawlspace,),) = GHCompo_CreatePHProgramSingleFamilyHome(fake_igh, [crawlspace]).run().Branches
+
+    assert list(_quantities(_phx_project([[crawlspace]] + dwellings)).values()) == [1] * 9
+
+
 def test_the_rooms_of_a_dwelling_share_its_honeybee_energy_loads(fake_igh):
     ((single_room,),) = _dwellings(fake_igh, 1, 1)
     (rooms,) = _dwellings(fake_igh, 1, 3)
