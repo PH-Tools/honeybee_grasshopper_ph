@@ -136,7 +136,7 @@ def get_res_room_data_as_string(phius_stories):
     res_data_by_story_ = [
         ",".join(
             [
-                str(story.story_number),
+                story.story_number.replace(",", ";"),  # -- A comma in the name would add a column
                 str(story.total_floor_area_ft2),
                 str(story.total_number_dwellings),
                 str(story.total_number_bedrooms),
