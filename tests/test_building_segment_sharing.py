@@ -8,11 +8,14 @@ import json
 import pytest
 from honeybee.model import Model
 from honeybee.room import Room
+from honeybee_energy.lib.programtypes import office_program
+from honeybee_energy_ph.properties.load.people import PhDwellings
 from honeybee_ph.site import Site
 from honeybee_ph_utils.read_only import ReadOnlyError, is_read_only
 from ladybug_geometry.geometry3d.pointvector import Point3D
 
 from honeybee_ph_rhino.gh_compo_io.building_segment import GHCompo_BuildingSegment
+from honeybee_ph_rhino.gh_compo_io.program.set_res_program import GHCompo_CreatePHProgramSingleFamilyHome
 
 
 def _rooms(count: int, prefix: str = "R") -> list[Room]:
@@ -158,3 +161,24 @@ def test_non_ascii_room_names_give_a_stable_identifier(fake_igh):
     _, a = _solve(fake_igh, rooms)
     _, b = _solve(fake_igh, rooms)
     assert a.identifier == b.identifier
+
+
+def test_a_dwelling_with_its_appliances_outside_the_segment_gives_a_warning(fake_igh):
+    """The basement, R0, has the appliances of the dwelling: https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/220"""
+    dwelling, rooms = PhDwellings(1), _rooms(3)
+    for room in rooms:
+        room.properties.energy.program_type = office_program
+        room.properties.energy.people = room.properties.energy.people.duplicate()
+        room.properties.energy.people.properties.ph.dwellings = dwelling
+    ((basement, *house),) = GHCompo_CreatePHProgramSingleFamilyHome(fake_igh, rooms).run().Branches
+    fake_igh.warnings.clear()
+
+    _solve(fake_igh, [basement, *house])
+    _solve(fake_igh, [basement], is_certified=False)
+    _solve(fake_igh, _rooms(2))
+    assert fake_igh.warnings == []
+
+    _solve(fake_igh, house)
+    (message,) = fake_igh.warnings
+    assert "HB Rooms: 'R1', 'R2' are on one of its HB Rooms outside" in message
+    assert "PhFridgeFreezer" in message

@@ -31,6 +31,11 @@ except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph:\n\t{}".format(e))
 
 try:
+    from honeybee_energy_ph.dwellings import group_rooms_by_dwelling
+except ImportError as e:
+    raise ImportError("\nFailed to import honeybee_energy_ph:\n\t{}".format(e))
+
+try:
     from honeybee_ph_standards.sourcefactors import factors, phius_CO2_factors, phius_source_energy_factors
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph_standards:\n\t{}".format(e))
@@ -242,6 +247,33 @@ class GHCompo_BuildingSegment(object):
                 )
             )
 
+    def _check_each_dwelling_has_its_appliances(self, _rooms):
+        # type: (List[room.Room]) -> None
+        """Warn about a dwelling whose appliances are on one of its HB Rooms outside this Building Segment.
+
+        One HB Room holds the PH-Equipment of its whole dwelling, and each of the others has only a share of the
+        watts (see 'get_room_for_ph_equipment'). PHX exports each certified Building Segment on its own.
+        """
+        if not self.is_certified:
+            return
+
+        for room_group in group_rooms_by_dwelling(_rooms):
+            loads = [ld for rm in room_group for ld in rm.properties.energy.process_loads]  # type: ignore
+            names = set(ld.display_name for ld in loads if ld.end_use_category == "HBPH_Process")
+            missing = names - set(ld.display_name for ld in loads if ld.properties.ph.ph_equipment)
+            if not missing:
+                continue
+
+            msg = (
+                "The appliances ({}) of the dwelling with HB Rooms: {} are on one of its HB Rooms outside this "
+                "Building Segment, so WUFI-Passive, METr and PHPP will not get them here. Use this component BEFORE "
+                "the one that adds the appliances, such as 'Set Residential Program'.".format(
+                    ", ".join(sorted(missing)), ", ".join("'{}'".format(rm.display_name) for rm in room_group)
+                )
+            )
+            print(msg)
+            self.IGH.warning(msg)
+
     def _segment_identifier(self, _rooms):
         # type: (List[room.Room]) -> str
         """Name the segment by this component's solve (document, instance, iteration) and its HB Rooms' names.
@@ -258,6 +290,7 @@ class GHCompo_BuildingSegment(object):
 
         rooms = [rm for rm in self.hb_rooms if rm]
         self._check_each_room_given_once(rooms)
+        self._check_each_dwelling_has_its_appliances(rooms)
 
         # -------------------------------------------------------------------------------------
         # -- Create the Building Segment once, read-only, so every output HB Room shares it and
