@@ -366,15 +366,17 @@ def set_shw(_shw, _num_bedrooms, _gross_floor_area_m2, _schedule):
 
 
 def create_phius_default_equipment_set(
-    _schedules, _num_occupants, _num_bedrooms, _total_floor_area_ft2, _num_hb_rooms=1
+    _schedules, _num_occupants, _num_bedrooms, _total_floor_area_ft2, _num_hb_rooms=1, _identifier=None
 ):
-    # type: (SchedulesCollection, float, float, float, int) -> list[Process]
+    # type: (SchedulesCollection, float, float, float, int, str | None) -> list[Process]
     """Create the default Phius Process Loads Set for one HB-Room of a single-family home.
 
-    All the HB-Rooms of the dwelling get this same set, with an equal share of the watts, so PHX counts its
-    PH-Equipment once. Do not put it on one HB-Room only: the Building Segment, set before or after this, can leave
-    that HB-Room out of the export.
+    Each HB-Room of the dwelling gets this set, with an equal share of the watts. PHX counts the PH-Equipment of
+    Process loads with the same identifier once in a dwelling, so use one '_identifier' for all the HB-Rooms of a
+    component: they are then one set also if 'Set Dwelling' comes later. Do not put the set on one HB-Room only: the
+    Building Segment, set before or after this, can leave that HB-Room out of the export.
     """
+    _identifier = _identifier or clean_and_id_ep_string("HBPH_Process")
     default_ph_equipment = [
         ph_equipment.PhFridgeFreezer.phius_default(),
         ph_equipment.PhDishwasher.phius_default(),
@@ -402,7 +404,7 @@ def create_phius_default_equipment_set(
         )
 
         new_process = Process(
-            identifier=clean_and_id_ep_string("HBPH_Process_{}".format(ph_equip.__class__.__name__)),
+            identifier="{}_{}".format(_identifier, ph_equip.__class__.__name__),
             watts=watts,
             schedule=schd,
             fuel_type="Electricity",
@@ -563,6 +565,7 @@ class GHCompo_CreatePHProgramSingleFamilyHome(object):
             return hb_rooms_
 
         empty_room_names = []  # type: list[str]
+        process_load_id = clean_and_id_ep_string("HBPH_Process")
         room_groups = group_rooms_by_dwelling(self.hb_rooms)
         for i, room_group in enumerate(room_groups):
             dup_rooms = self.duplicate_rooms(room_group)
@@ -597,7 +600,7 @@ class GHCompo_CreatePHProgramSingleFamilyHome(object):
 
             # -- Create the Phius default Process Loads (Appliances)
             default_process_loads = create_phius_default_equipment_set(
-                self.schedules, num_occupants, num_bedrooms, net_floor_area_ft2, len(dup_rooms)
+                self.schedules, num_occupants, num_bedrooms, net_floor_area_ft2, len(dup_rooms), process_load_id
             )
 
             for rm in dup_rooms:

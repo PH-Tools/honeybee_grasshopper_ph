@@ -24,7 +24,7 @@ except ImportError as e:
     raise ImportError("\nFailed to import honeybee:\n\t{}".format(e))
 
 try:
-    from honeybee_energy_ph.dwellings import group_rooms_by_dwelling
+    from honeybee_energy_ph.dwellings import get_dwelling_obj, group_rooms_by_dwelling
     from honeybee_energy_ph.load import ph_equipment
     from honeybee_energy_ph.properties.load.process import ProcessPhProperties
 except ImportError as e:
@@ -56,7 +56,8 @@ except ImportError as e:
 # -----------------------------------------------------------------------------
 
 
-USER_DEFINED = 5  # -- The reference quantity of the PhCustomAnnual... equipment and the elevators
+# -- PHX reads this key in the 'user_data' of a PhEquipment: 'merge_process_loads' in PHX/from_HBJSON/cleanup.py
+IS_DWELLING_TOTAL = "quantity_is_dwelling_total"
 
 
 def build_mel(total_mel, number_of_rooms):
@@ -185,11 +186,11 @@ class GHCompo_SetPhiusMFResidentialRoomLoads(object):
         print(msg)
         self.IGH.warning(msg)
 
-    def create_process_load(self, _ph_equip, _watts):
-        # type: (ph_equipment.PhEquipment, float) -> Process
+    def create_process_load(self, _ph_equip, _watts, _identifier=None):
+        # type: (ph_equipment.PhEquipment, float, str | None) -> Process
         """Create the HB-Process-Load object for a PhEquipment."""
         new_process = Process(
-            identifier=clean_and_id_ep_string("HBPH_Process"),
+            identifier=_identifier or clean_and_id_ep_string("HBPH_Process"),
             watts=_watts,
             schedule=self.schedules.get_schedule(_ph_equip.__class__.__name__),
             fuel_type="Electricity",
@@ -219,11 +220,14 @@ class GHCompo_SetPhiusMFResidentialRoomLoads(object):
         # type: (list[Room]) -> None
         """Add one set of the appliances to the HB-Rooms of each dwelling, for each of its units.
 
-        The HB-Rooms of the dwelling share the Process loads, so PHX counts their PH-Equipment once, with the quantity
-        of all the units. Do not put it on one HB-Room only: the Building Segment, set before or after this, can leave
+        Each HB-Room of the dwelling has the quantity of all the units, and PHX counts it once. Do not put it on one HB-Room only: the Building Segment, set before or after this, can leave
         that HB-Room out of the export.
         """
-        appliances = [(equip, self.get_full_load_hours(equip)) for equip in self.get_appliances()]
+        # -- One identifier for all the HB-Rooms: PHX then finds the same appliance also if 'Set Dwelling' comes later
+        appliances = [
+            (equip, self.get_full_load_hours(equip), clean_and_id_ep_string("HBPH_Process"))
+            for equip in self.get_appliances()
+        ]
 
         for room_group in group_rooms_by_dwelling(_hb_rooms):
             num_units = max(get_num_dwellings(room_group), 1)
@@ -231,7 +235,7 @@ class GHCompo_SetPhiusMFResidentialRoomLoads(object):
             num_bedrooms = sum(get_num_bedrooms(rm) for rm in room_group)
             floor_area_ft2 = sum(get_room_floor_area_ft2(rm, self.IGH) for rm in room_group)
 
-            for equip, full_load_hours in appliances:
+            for equip, full_load_hours, identifier in appliances:
                 kwh_per_unit = equip.annual_energy_kWh(
                     _num_occupants=num_occupants / num_units,
                     _num_units=1,
@@ -243,12 +247,10 @@ class GHCompo_SetPhiusMFResidentialRoomLoads(object):
                 # -- The copy keeps the identifier, so PHX still finds the same equipment in each dwelling
                 dwelling_equip = equip.duplicate()
                 dwelling_equip.quantity = (equip.quantity or 1) * num_units
-                if equip.DEFAULT_REFERENCE_QUANTITY == USER_DEFINED and len(room_group) > 1:
-                    # -- PHX adds up the user-defined loads of all the HB-Rooms, so give each one a share
-                    dwelling_equip.identifier = "{}_share_{}".format(equip.identifier, len(room_group))
-                    dwelling_equip.energy_demand = equip.energy_demand / float(len(room_group))
+                if get_dwelling_obj(room_group[0]):
+                    dwelling_equip.user_data = dict(equip.user_data or {}, **{IS_DWELLING_TOTAL: True})
 
-                process_load = self.create_process_load(dwelling_equip, watts)
+                process_load = self.create_process_load(dwelling_equip, watts, identifier)
                 for hb_room in room_group:
                     hbe_prop = getattr(hb_room.properties, "energy")  # type: RoomEnergyProperties
                     hbe_prop.add_process_load(process_load)
