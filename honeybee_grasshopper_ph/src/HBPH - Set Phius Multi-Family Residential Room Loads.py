@@ -26,12 +26,13 @@ the values from the "HBPH - Get Phius Multi-Family Residential Room Loads", or c
 values yourself using the 'Phius Multifamily Calculator v24.0.2 | 2024 11'
 > https://www.phius.org/phius-multifamily-lighting-misc-load-calculator
 -
-EM April 8, 2025
+EM December 31, 2026
     Args:
 
-        _equipment_: (list[PhEquipment]) Optional list of Ph-Equipment (Process) objects
-            which will be included. If None are provided, the Phius Default set will be 
-            used: Dishwasher, Clothes Washer, Clothes Dryer, Refrigerator+Freezer
+        _equipment_: (list[PhEquipment]) Optional. The equipment of ONE dwelling unit.
+            Each dwelling gets one set for each of its units. If None are provided, the
+            Phius Default set will be used: Dishwasher, Clothes Washer, Clothes Dryer,
+            Refrigerator+Freezer, Cooktop
 
         _total_mel: (float) The total MEL (kWh/a) of the Honeybee-Rooms provided. This total MEL 
             will be evenly divided into the Honeybee-Rooms, then a new MEL (Process) load 

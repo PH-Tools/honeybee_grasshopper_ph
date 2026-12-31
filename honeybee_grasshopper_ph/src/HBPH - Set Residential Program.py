@@ -32,11 +32,12 @@ Set HB-Rooms to have typical "Residential" style program attributes:
     https://www.nrel.gov/docs/fy14osti/60988.pdf
 -
 * Occupancy: Set from HBE-Occupancy 
-NOTE: If you wish to set 'Passive House' style residential occupancy values, 
-use the "HBPH - Set Res Occupancy" component BEFORE using this one. If no PH-Style
-occupancy values are found, this component will keep the existing HB-Energy values.
+NOTE: Set the dwelling and the occupancy BEFORE this component: the appliances
+need them. If no PH-Style occupancy values are found, this component will keep
+the existing HB-Energy values. An HB-Room without a dwelling, people or bedrooms
+(a crawlspace) gets no appliances, lighting, MEL or hot water.
 -
-EM January 28, 2025
+EM December 31, 2026
     Args:
 
         _hb_rooms: (list[Room]) A list of HB-Rooms to re-set the Honeybee-Energy
