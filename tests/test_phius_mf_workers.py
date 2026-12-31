@@ -352,16 +352,16 @@ def test_set_residential_loads_gives_each_dwelling_unit_one_set_of_appliances(fa
         "PhCustomAnnualMEL": 3000 / len(rooms),
         "PhCustomAnnualLighting": 1300 / len(rooms),
     }
-    for i, room in enumerate(rooms):
+    for room in rooms:
         kwh, quantity = {}, {}
         for load in room.properties.energy.process_loads:
             name = load.display_name
             kwh[name] = kwh.get(name, 0) + load.watts * sum(load.schedule.values()) / 1000
-            if load.properties.ph.ph_equipment and not name.startswith("PhCustom"):
+            if not name.startswith("PhCustom"):
                 quantity[name] = load.properties.ph.ph_equipment.quantity
 
         assert kwh == pytest.approx(expected, rel=1e-4)
-        assert quantity == (dict.fromkeys(APPLIANCES, units) if i % rooms_each == 0 else {})
+        assert quantity == dict.fromkeys(APPLIANCES, units)
 
 
 @pytest.mark.parametrize(
@@ -374,9 +374,10 @@ def test_set_residential_loads_preserves_one_aggregate_appliance_count_in_hbjson
     dishwasher.quantity = quantity
     numeric = PhDishwasher.phius_default()
     numeric.quantity = per_unit
-    rooms = GHCompo_SetPhiusMFResidentialRoomLoads(
-        fake_igh, [dishwasher], 0.0, 0.0, 0.0, 0.0, _apartments(1, 2, units=3)
-    ).run()
+    apartment, segment = _apartments(1, 2, units=3), BldgSegment()
+    for room in apartment:
+        room.properties.ph.ph_bldg_segment = segment
+    rooms = GHCompo_SetPhiusMFResidentialRoomLoads(fake_igh, [dishwasher], 0.0, 0.0, 0.0, 0.0, apartment).run()
 
     assert dishwasher.quantity == quantity
     hbjson = json.loads(json.dumps(Model("m", rooms).to_dict()))
@@ -386,9 +387,15 @@ def test_set_residential_loads_preserves_one_aggregate_appliance_count_in_hbjson
     for room in restored.rooms:
         (load,) = [p for p in room.properties.energy.process_loads if p.display_name == "PhDishwasher"]
         assert load.watts * sum(load.schedule.values()) / 1000 == pytest.approx(numeric.annual_energy_kWh() * 3 / 2)
-        if load.properties.ph.ph_equipment is not None:
-            counts.append(load.properties.ph.ph_equipment.quantity)
-    assert counts == [per_unit * 3]
+        counts.append(load.properties.ph.ph_equipment.quantity)
+    assert counts == [per_unit * 3] * 2
+
+    ((zone,),) = [variant.building.zones for variant in convert_hb_model_to_PhxProject(restored).variants]
+    assert [
+        device.get_quantity()
+        for device in zone.elec_equipment_collection
+        if type(device).__name__ == "PhxDeviceDishwasher"
+    ] == [per_unit * 3]
 
 
 def test_set_residential_loads_exports_the_appliances_of_each_dwelling_from_a_certified_room(fake_igh):

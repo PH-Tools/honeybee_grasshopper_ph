@@ -46,7 +46,6 @@ try:
         get_num_dwellings,
         get_num_occupants,
         get_room_floor_area_ft2,
-        get_room_for_ph_equipment,
         room_is_dwelling,
     )
     from honeybee_ph_rhino.gh_compo_io.program._schedules import SchedulesCollection
@@ -56,6 +55,10 @@ except ImportError as e:
 
 
 # -----------------------------------------------------------------------------
+
+
+# -- PHX reads this key in the 'user_data' of a PhEquipment: 'merge_process_loads' in PHX/from_HBJSON/cleanup.py
+QUANTITY_PER_UNIT = "quantity_per_dwelling_unit"
 
 
 def build_mel(total_mel, number_of_rooms):
@@ -184,11 +187,11 @@ class GHCompo_SetPhiusMFResidentialRoomLoads(object):
         print(msg)
         self.IGH.warning(msg)
 
-    def create_process_load(self, _ph_equip, _watts, _add_ph_equipment=True):
-        # type: (ph_equipment.PhEquipment, float, bool) -> Process
+    def create_process_load(self, _ph_equip, _watts, _identifier=None):
+        # type: (ph_equipment.PhEquipment, float, str | None) -> Process
         """Create the HB-Process-Load object for a PhEquipment."""
         new_process = Process(
-            identifier=clean_and_id_ep_string("HBPH_Process"),
+            identifier=_identifier or clean_and_id_ep_string("HBPH_Process"),
             watts=_watts,
             schedule=self.schedules.get_schedule(_ph_equip.__class__.__name__),
             fuel_type="Electricity",
@@ -200,9 +203,8 @@ class GHCompo_SetPhiusMFResidentialRoomLoads(object):
 
         # -- Add the PhEquipment to the new Process Load
         new_process.display_name = _ph_equip.__class__.__name__
-        if _add_ph_equipment:
-            hbph_prop = getattr(new_process.properties, "ph")  # type: ProcessPhProperties
-            hbph_prop.ph_equipment = _ph_equip
+        hbph_prop = getattr(new_process.properties, "ph")  # type: ProcessPhProperties
+        hbph_prop.ph_equipment = _ph_equip
         return new_process
 
     def get_full_load_hours(self, _ph_equip):
@@ -219,19 +221,22 @@ class GHCompo_SetPhiusMFResidentialRoomLoads(object):
         # type: (list[Room]) -> None
         """Add one set of the appliances to the HB-Rooms of each dwelling, for each of its units.
 
-        Each HB-Room of the dwelling gets an equal share of the watts. Only one of them gets the PH-Equipment:
-        see 'get_room_for_ph_equipment'.
+        Each HB-Room of the dwelling has the PH-Equipment, and PHX counts it once for each unit. Do not put it on one HB-Room only: the Building Segment, set before or after this, can leave
+        that HB-Room out of the export.
         """
-        appliances = [(equip, self.get_full_load_hours(equip)) for equip in self.get_appliances()]
+        # -- One identifier for all the HB-Rooms: PHX then finds the same appliance also if 'Set Dwelling' comes later
+        appliances = [
+            (equip, self.get_full_load_hours(equip), clean_and_id_ep_string("HBPH_Process"))
+            for equip in self.get_appliances()
+        ]
 
         for room_group in group_rooms_by_dwelling(_hb_rooms):
             num_units = max(get_num_dwellings(room_group), 1)
-            ph_equipment_room = get_room_for_ph_equipment(room_group)
             num_occupants = sum(get_num_occupants(rm) for rm in room_group)
             num_bedrooms = sum(get_num_bedrooms(rm) for rm in room_group)
             floor_area_ft2 = sum(get_room_floor_area_ft2(rm, self.IGH) for rm in room_group)
 
-            for equip, full_load_hours in appliances:
+            for equip, full_load_hours, identifier in appliances:
                 kwh_per_unit = equip.annual_energy_kWh(
                     _num_occupants=num_occupants / num_units,
                     _num_units=1,
@@ -246,13 +251,14 @@ class GHCompo_SetPhiusMFResidentialRoomLoads(object):
                 if isinstance(quantity, STRING_TYPES):
                     # Older Create Elec Equip components stored counts as text, including values like "2.0".
                     _, quantity = _normalize_input_value("quantity", quantity, 1)
-                dwelling_equip.quantity = (quantity or 1) * num_units
+                quantity = quantity or 1
+                dwelling_equip.quantity = quantity * num_units
+                dwelling_equip.user_data = dict(equip.user_data or {}, **{QUANTITY_PER_UNIT: quantity})
 
-                load_with_ph_equipment = self.create_process_load(dwelling_equip, watts)
-                load_only = self.create_process_load(dwelling_equip, watts, _add_ph_equipment=False)
+                process_load = self.create_process_load(dwelling_equip, watts, identifier)
                 for hb_room in room_group:
                     hbe_prop = getattr(hb_room.properties, "energy")  # type: RoomEnergyProperties
-                    hbe_prop.add_process_load(load_with_ph_equipment if hb_room is ph_equipment_room else load_only)
+                    hbe_prop.add_process_load(process_load)
 
     def add_mel_and_lighting(self, _hb_rooms):
         # type: (list[Room]) -> None

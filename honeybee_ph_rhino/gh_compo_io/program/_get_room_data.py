@@ -54,19 +54,6 @@ def get_num_dwellings(_hb_rooms):
     return total_dwelling_count(_hb_rooms)
 
 
-def get_room_for_ph_equipment(_hb_rooms):
-    # type: (list[Room]) -> Room
-    """Return the one HB-Room of a dwelling that gets its PH-Equipment.
-
-    PHX adds up the quantity of the same equipment in several HB-Rooms, so each copy is one more appliance. It does
-    not export the HB-Rooms of a non-certified Building Segment, so use one of those only if there is no other.
-    """
-    for hb_room in _hb_rooms:
-        if hb_room.properties.ph.ph_bldg_segment.is_certified:  # type: ignore
-            return hb_room
-    return _hb_rooms[0]
-
-
 def get_room_floor_area_ft2(_hb_room, _IGH):
     # type: (Room, gh_io.IGH) -> float
     """Get the floor area of the room in ft2."""
