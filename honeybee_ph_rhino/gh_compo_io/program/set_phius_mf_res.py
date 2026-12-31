@@ -50,6 +50,7 @@ try:
         room_is_dwelling,
     )
     from honeybee_ph_rhino.gh_compo_io.program._schedules import SchedulesCollection
+    from honeybee_ph_rhino.gh_compo_io.program.create_elec_equip import STRING_TYPES, _normalize_input_value
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph_rhino:\n\t{}".format(e))
 
@@ -241,7 +242,11 @@ class GHCompo_SetPhiusMFResidentialRoomLoads(object):
 
                 # -- The copy keeps the identifier, so PHX still finds the same equipment in each dwelling
                 dwelling_equip = equip.duplicate()
-                dwelling_equip.quantity = (equip.quantity or 1) * num_units
+                quantity = equip.quantity
+                if isinstance(quantity, STRING_TYPES):
+                    # Older Create Elec Equip components stored counts as text, including values like "2.0".
+                    _, quantity = _normalize_input_value("quantity", quantity, 1)
+                dwelling_equip.quantity = (quantity or 1) * num_units
 
                 load_with_ph_equipment = self.create_process_load(dwelling_equip, watts)
                 load_only = self.create_process_load(dwelling_equip, watts, _add_ph_equipment=False)
