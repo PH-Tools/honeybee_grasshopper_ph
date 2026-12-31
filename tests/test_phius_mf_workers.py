@@ -351,8 +351,7 @@ def test_set_residential_loads_gives_each_dwelling_unit_one_set_of_appliances(fa
         "PhCustomAnnualMEL": 3000 / len(rooms),
         "PhCustomAnnualLighting": 1300 / len(rooms),
     }
-    for i, room in enumerate(rooms):
-        room_units = max(units // rooms_each + (i % rooms_each < units % rooms_each), 1)
+    for room in rooms:
         kwh, quantity = {}, {}
         for load in room.properties.energy.process_loads:
             name = load.display_name
@@ -361,7 +360,7 @@ def test_set_residential_loads_gives_each_dwelling_unit_one_set_of_appliances(fa
                 quantity[name] = load.properties.ph.ph_equipment.quantity
 
         assert kwh == pytest.approx(expected, rel=1e-4)
-        assert quantity == dict.fromkeys(APPLIANCES, room_units)
+        assert quantity == dict.fromkeys(APPLIANCES, units)
 
 
 def test_set_residential_loads_gives_no_warning_when_all_rooms_are_dwellings(fake_igh):

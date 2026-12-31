@@ -56,6 +56,9 @@ except ImportError as e:
 # -----------------------------------------------------------------------------
 
 
+USER_DEFINED = 5  # -- The reference quantity of the PhCustomAnnual... equipment and the elevators
+
+
 def build_mel(total_mel, number_of_rooms):
     # type: (float, int) -> ph_equipment.PhCustomAnnualMEL
     """Build the Phius-MF-MEL object."""
@@ -216,19 +219,14 @@ class GHCompo_SetPhiusMFResidentialRoomLoads(object):
         # type: (list[Room]) -> None
         """Add one set of the appliances to the HB-Rooms of each dwelling, for each of its units.
 
-        Each HB-Room of the dwelling gets the appliances, with an equal share of the watts. PHX counts them once for
-        each dwelling unit. Do not put them on one HB-Room only: the Building Segment, set before or after this, can
-        leave that HB-Room out of the export.
+        The HB-Rooms of the dwelling share the Process loads, so PHX counts their PH-Equipment once, with the quantity
+        of all the units. Do not put it on one HB-Room only: the Building Segment, set before or after this, can leave
+        that HB-Room out of the export.
         """
         appliances = [(equip, self.get_full_load_hours(equip)) for equip in self.get_appliances()]
 
         for room_group in group_rooms_by_dwelling(_hb_rooms):
             num_units = max(get_num_dwellings(room_group), 1)
-
-            # -- Divide the units over the Rooms. If there are more Rooms than units, each Room has one.
-            units_per_room, extra_units = divmod(num_units, len(room_group))
-            room_units = [max(units_per_room + (i < extra_units), 1) for i in range(len(room_group))]
-
             num_occupants = sum(get_num_occupants(rm) for rm in room_group)
             num_bedrooms = sum(get_num_bedrooms(rm) for rm in room_group)
             floor_area_ft2 = sum(get_room_floor_area_ft2(rm, self.IGH) for rm in room_group)
@@ -242,12 +240,18 @@ class GHCompo_SetPhiusMFResidentialRoomLoads(object):
                 )
                 watts = kwh_per_unit * num_units * 1000 / full_load_hours / len(room_group)
 
-                for hb_room, num_room_units in zip(room_group, room_units):
-                    # -- The copy keeps the identifier, so PHX still finds the same equipment in each Room
-                    room_equip = equip.duplicate()
-                    room_equip.quantity = (equip.quantity or 1) * num_room_units
+                # -- The copy keeps the identifier, so PHX still finds the same equipment in each dwelling
+                dwelling_equip = equip.duplicate()
+                dwelling_equip.quantity = (equip.quantity or 1) * num_units
+                if equip.DEFAULT_REFERENCE_QUANTITY == USER_DEFINED and len(room_group) > 1:
+                    # -- PHX adds up the user-defined loads of all the HB-Rooms, so give each one a share
+                    dwelling_equip.identifier = "{}_share_{}".format(equip.identifier, len(room_group))
+                    dwelling_equip.energy_demand = equip.energy_demand / float(len(room_group))
+
+                process_load = self.create_process_load(dwelling_equip, watts)
+                for hb_room in room_group:
                     hbe_prop = getattr(hb_room.properties, "energy")  # type: RoomEnergyProperties
-                    hbe_prop.add_process_load(self.create_process_load(room_equip, watts))
+                    hbe_prop.add_process_load(process_load)
 
     def add_mel_and_lighting(self, _hb_rooms):
         # type: (list[Room]) -> None

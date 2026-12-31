@@ -371,8 +371,8 @@ def create_phius_default_equipment_set(
     # type: (SchedulesCollection, float, float, float, int) -> list[Process]
     """Create the default Phius Process Loads Set for one HB-Room of a single-family home.
 
-    Each HB-Room of the dwelling gets this set, with an equal share of the watts. PHX counts the PH-Equipment once
-    for each dwelling. Do not put it on one HB-Room only: the Building Segment, set before or after this, can leave
+    All the HB-Rooms of the dwelling get this same set, with an equal share of the watts, so PHX counts its
+    PH-Equipment once. Do not put it on one HB-Room only: the Building Segment, set before or after this, can leave
     that HB-Room out of the export.
     """
     default_ph_equipment = [
@@ -481,8 +481,8 @@ class GHCompo_CreatePHProgramSingleFamilyHome(object):
             return
 
         msg = (
-            "HB-Rooms: {} hold {} dwelling units, but this component gives them the appliances, lighting, "
-            "miscellaneous loads and hot water of ONE unit. Use a separate HB-Room for each dwelling unit. Or, for a "
+            "HB-Rooms: {} hold {} dwelling units, but this component sizes the appliances, lighting, "
+            "miscellaneous loads and hot water for ONE unit. Use a separate HB-Room for each dwelling unit. Or, for a "
             "Phius multi-family project, use the 'Get' and 'Set Phius Multi-Family Residential Room Loads' "
             "components INSTEAD of this one: they set the appliances, lighting and miscellaneous loads, but not the "
             "hot water.".format(
