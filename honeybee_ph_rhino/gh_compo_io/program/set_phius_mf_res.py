@@ -24,7 +24,7 @@ except ImportError as e:
     raise ImportError("\nFailed to import honeybee:\n\t{}".format(e))
 
 try:
-    from honeybee_energy_ph.dwellings import get_dwelling_obj, group_rooms_by_dwelling
+    from honeybee_energy_ph.dwellings import group_rooms_by_dwelling
     from honeybee_energy_ph.load import ph_equipment
     from honeybee_energy_ph.properties.load.process import ProcessPhProperties
 except ImportError as e:
@@ -49,6 +49,7 @@ try:
         room_is_dwelling,
     )
     from honeybee_ph_rhino.gh_compo_io.program._schedules import SchedulesCollection
+    from honeybee_ph_rhino.gh_compo_io.program.create_elec_equip import STRING_TYPES, _normalize_input_value
 except ImportError as e:
     raise ImportError("\nFailed to import honeybee_ph_rhino:\n\t{}".format(e))
 
@@ -57,7 +58,7 @@ except ImportError as e:
 
 
 # -- PHX reads this key in the 'user_data' of a PhEquipment: 'merge_process_loads' in PHX/from_HBJSON/cleanup.py
-IS_DWELLING_TOTAL = "quantity_is_dwelling_total"
+QUANTITY_PER_UNIT = "quantity_per_dwelling_unit"
 
 
 def build_mel(total_mel, number_of_rooms):
@@ -220,7 +221,7 @@ class GHCompo_SetPhiusMFResidentialRoomLoads(object):
         # type: (list[Room]) -> None
         """Add one set of the appliances to the HB-Rooms of each dwelling, for each of its units.
 
-        Each HB-Room of the dwelling has the quantity of all the units, and PHX counts it once. Do not put it on one HB-Room only: the Building Segment, set before or after this, can leave
+        Each HB-Room of the dwelling has the PH-Equipment, and PHX counts it once for each unit. Do not put it on one HB-Room only: the Building Segment, set before or after this, can leave
         that HB-Room out of the export.
         """
         # -- One identifier for all the HB-Rooms: PHX then finds the same appliance also if 'Set Dwelling' comes later
@@ -246,9 +247,13 @@ class GHCompo_SetPhiusMFResidentialRoomLoads(object):
 
                 # -- The copy keeps the identifier, so PHX still finds the same equipment in each dwelling
                 dwelling_equip = equip.duplicate()
-                dwelling_equip.quantity = (equip.quantity or 1) * num_units
-                if get_dwelling_obj(room_group[0]):
-                    dwelling_equip.user_data = dict(equip.user_data or {}, **{IS_DWELLING_TOTAL: True})
+                quantity = equip.quantity
+                if isinstance(quantity, STRING_TYPES):
+                    # Older Create Elec Equip components stored counts as text, including values like "2.0".
+                    _, quantity = _normalize_input_value("quantity", quantity, 1)
+                quantity = quantity or 1
+                dwelling_equip.quantity = quantity * num_units
+                dwelling_equip.user_data = dict(equip.user_data or {}, **{QUANTITY_PER_UNIT: quantity})
 
                 process_load = self.create_process_load(dwelling_equip, watts, identifier)
                 for hb_room in room_group:

@@ -15,7 +15,7 @@ import pytest
 from honeybee.model import Model
 from honeybee.room import Room
 from honeybee_energy.lib.programtypes import office_program
-from honeybee_energy_ph.load.ph_equipment import PhCustomAnnualElectric
+from honeybee_energy_ph.load.ph_equipment import PhCustomAnnualElectric, PhDishwasher
 from honeybee_energy_ph.properties.load.people import PhDwellings
 from ladybug_geometry.geometry3d.pointvector import Point3D, Vector3D
 from PHX.from_HBJSON.create_project import convert_hb_model_to_PhxProject
@@ -124,33 +124,22 @@ def test_set_dwelling_bldg_segment_and_the_appliances_can_come_in_any_order(fake
 
 @pytest.mark.parametrize("outside", [None, "Basement", "Bedrooms"])
 @pytest.mark.parametrize("units", [1, 2, 4, 7])
-def test_the_multi_family_appliances_count_all_units_in_both_orders(fake_igh, units, outside):
-    segment, loads = _bldg_segment(fake_igh, outside), _appliance_component(fake_igh, "Set Phius MF Loads")
-
-    before, after = [_export((_set_dwelling(units),) + order) for order in ((segment, loads), (loads, segment))]
-
-    assert before == after
-    assert {name: after[name][1] for name in APPLIANCES} == dict.fromkeys(APPLIANCES, units)
-    assert after["CustomMEL MEL_Dwelling"] == (
-        pytest.approx(2000 if outside else 3000),
-        1,
-    )  # -- A Room has a third of the total
-
-
-@pytest.mark.parametrize("units", [1, 4])
-@pytest.mark.parametrize("outside", [None, "Basement"])
-def test_a_user_defined_device_for_each_unit_keeps_its_quantity_and_energy(fake_igh, units, outside):
-    """The number of Rooms of the dwelling has no effect."""
+def test_the_multi_family_equipment_counts_all_units_in_any_order(fake_igh, units, outside):
+    """Set Dwelling and Bldg Segment before or after it, and any number of units and Rooms."""
     device = PhCustomAnnualElectric()
     device.comment, device.energy_demand, device.quantity = "Kiln", 125.0, 2
 
     def loads(rooms: list[Room]) -> list[Room]:
-        return GHCompo_SetPhiusMFResidentialRoomLoads(fake_igh, [device], 0.0, 0.0, 0.0, 0.0, rooms).run()
+        equipment = [PhDishwasher.phius_default(), device]
+        return GHCompo_SetPhiusMFResidentialRoomLoads(fake_igh, equipment, 3000.0, 0.0, 0.0, 0.0, rooms).run()
 
-    segment = _bldg_segment(fake_igh, outside)
+    for order in itertools.permutations([_set_dwelling(units), _bldg_segment(fake_igh, outside), loads]):
+        export = _export(order)
 
-    for order in ((loads, segment), (segment, loads)):
-        assert _export((_set_dwelling(units),) + order)["CustomElec Kiln"] == (125, 2 * units)
+        assert export["Dishwasher"][1] == units
+        assert export["CustomElec Kiln"] == (125, 2 * units)
+        # -- Each Room has a third of the building total
+        assert export["CustomMEL MEL_Dwelling"] == (pytest.approx(2000 if outside else 3000), 1)
 
 
 def test_two_dwellings_that_each_have_a_room_outside_the_segment_keep_their_appliances(fake_igh):

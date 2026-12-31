@@ -19,6 +19,7 @@ import pytest
 from honeybee.model import Model
 from honeybee.room import Room
 from honeybee_energy.lib.programtypes import office_program
+from honeybee_energy_ph.load.ph_equipment import PhDishwasher
 from honeybee_energy_ph.properties.load.people import PhDwellings
 from honeybee_ph.bldg_segment import BldgSegment
 from honeybee_ph.space import Space, SpaceFloor, SpaceFloorSegment, SpaceVolume
@@ -361,6 +362,59 @@ def test_set_residential_loads_gives_each_dwelling_unit_one_set_of_appliances(fa
 
         assert kwh == pytest.approx(expected, rel=1e-4)
         assert quantity == dict.fromkeys(APPLIANCES, units)
+
+
+@pytest.mark.parametrize(
+    "quantity, per_unit",
+    [("2", 2), ("2.0", 2), (2, 2), (0, 1), ("0", 1), (" ", 1), (None, 1), ("None", 1)],
+)
+def test_set_residential_loads_preserves_one_aggregate_appliance_count_in_hbjson(fake_igh, quantity, per_unit):
+    """Legacy text counts use the same per-unit kWh as a numeric input and scale once across three units."""
+    dishwasher = PhDishwasher.phius_default()
+    dishwasher.quantity = quantity
+    numeric = PhDishwasher.phius_default()
+    numeric.quantity = per_unit
+    apartment, segment = _apartments(1, 2, units=3), BldgSegment()
+    for room in apartment:
+        room.properties.ph.ph_bldg_segment = segment
+    rooms = GHCompo_SetPhiusMFResidentialRoomLoads(fake_igh, [dishwasher], 0.0, 0.0, 0.0, 0.0, apartment).run()
+
+    assert dishwasher.quantity == quantity
+    hbjson = json.loads(json.dumps(Model("m", rooms).to_dict()))
+    restored = Model.from_dict(hbjson)
+    assert len(restored.rooms) == 2
+    counts = []
+    for room in restored.rooms:
+        (load,) = [p for p in room.properties.energy.process_loads if p.display_name == "PhDishwasher"]
+        assert load.watts * sum(load.schedule.values()) / 1000 == pytest.approx(numeric.annual_energy_kWh() * 3 / 2)
+        counts.append(load.properties.ph.ph_equipment.quantity)
+    assert counts == [per_unit * 3] * 2
+
+    ((zone,),) = [variant.building.zones for variant in convert_hb_model_to_PhxProject(restored).variants]
+    assert [
+        device.get_quantity()
+        for device in zone.elec_equipment_collection
+        if type(device).__name__ == "PhxDeviceDishwasher"
+    ] == [per_unit * 3]
+
+
+def test_set_residential_loads_exports_the_appliances_of_each_dwelling_from_a_certified_room(fake_igh):
+    """Two apartments, each with a first Room outside the certified segment."""
+    basement, building = BldgSegment(), BldgSegment()
+    basement.is_certified = False
+    rooms = _apartments(2, 3)
+    for i, room in enumerate(rooms):
+        room.move(Vector3D(i * 10, 0, 0))
+        room.properties.ph.ph_bldg_segment = building if i % 3 else basement
+
+    rooms = GHCompo_SetPhiusMFResidentialRoomLoads(fake_igh, [], 100.0, 50.0, 0.0, 0.0, rooms).run()
+
+    hbjson = json.loads(json.dumps(Model("m", rooms).to_dict()))
+    project = convert_hb_model_to_PhxProject(convert_hbjson_dict_to_hb_model(hbjson))
+    ((zone,),) = [variant.building.zones for variant in project.variants]
+    names = [type(device).__name__.replace("PhxDevice", "Ph") for device in zone.elec_equipment_collection]
+    quantities = [device.get_quantity() for device in zone.elec_equipment_collection]
+    assert sorted((n, q) for n, q in zip(names, quantities) if "Custom" not in n) == [(n, 2) for n in APPLIANCES]
 
 
 def test_set_residential_loads_gives_no_warning_when_all_rooms_are_dwellings(fake_igh):
