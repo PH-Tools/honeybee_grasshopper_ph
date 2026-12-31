@@ -15,7 +15,7 @@ import pytest
 from honeybee.model import Model
 from honeybee.room import Room
 from honeybee_energy.lib.programtypes import office_program
-from honeybee_energy_ph.load.ph_equipment import PhCustomAnnualElectric, PhDishwasher
+from honeybee_energy_ph.load.ph_equipment import PhCustomAnnualElectric
 from honeybee_energy_ph.properties.load.people import PhDwellings
 from ladybug_geometry.geometry3d.pointvector import Point3D, Vector3D
 from PHX.from_HBJSON.create_project import convert_hb_model_to_PhxProject
@@ -130,13 +130,13 @@ def test_the_multi_family_equipment_counts_all_units_in_any_order(fake_igh, unit
     device.comment, device.energy_demand, device.quantity = "Kiln", 125.0, 2
 
     def loads(rooms: list[Room]) -> list[Room]:
-        equipment = [PhDishwasher.phius_default(), device]
+        equipment = [default() for default in GHCompo_SetPhiusMFResidentialRoomLoads.PHIUS_DEFAULTS] + [device]
         return GHCompo_SetPhiusMFResidentialRoomLoads(fake_igh, equipment, 3000.0, 0.0, 0.0, 0.0, rooms).run()
 
     for order in itertools.permutations([_set_dwelling(units), _bldg_segment(fake_igh, outside), loads]):
         export = _export(order)
 
-        assert export["Dishwasher"][1] == units
+        assert {name: export[name][1] for name in APPLIANCES} == dict.fromkeys(APPLIANCES, units)
         assert export["CustomElec Kiln"] == (125, 2 * units)
         # -- Each Room has a third of the building total
         assert export["CustomMEL MEL_Dwelling"] == (pytest.approx(2000 if outside else 3000), 1)
