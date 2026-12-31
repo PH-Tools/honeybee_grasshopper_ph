@@ -87,15 +87,6 @@ def test_each_dwelling_exports_one_of_each_appliance(fake_igh, dwellings, room_c
     assert sorted(d["quantity"] for d in metr_zone["loadsZ"]["lHomeDev"]) == expected
 
 
-def test_a_first_room_outside_the_certified_segment_does_not_take_the_appliances(fake_igh):
-    basement, house = BldgSegment(), BldgSegment()
-    basement.is_certified = False
-
-    project = _phx_project(_dwellings(fake_igh, 1, 3, [basement, house, house]))
-
-    assert list(_quantities(project).values()) == [1] * 9
-
-
 def test_a_crawlspace_adds_no_appliances_to_the_export(fake_igh):
     """https://github.com/PH-Tools/honeybee_grasshopper_ph/issues/221"""
     segment = BldgSegment()

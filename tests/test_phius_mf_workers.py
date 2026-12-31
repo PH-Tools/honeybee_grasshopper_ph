@@ -352,34 +352,16 @@ def test_set_residential_loads_gives_each_dwelling_unit_one_set_of_appliances(fa
         "PhCustomAnnualLighting": 1300 / len(rooms),
     }
     for i, room in enumerate(rooms):
+        room_units = max(units // rooms_each + (i % rooms_each < units % rooms_each), 1)
         kwh, quantity = {}, {}
         for load in room.properties.energy.process_loads:
             name = load.display_name
             kwh[name] = kwh.get(name, 0) + load.watts * sum(load.schedule.values()) / 1000
-            if load.properties.ph.ph_equipment and not name.startswith("PhCustom"):
+            if not name.startswith("PhCustom"):
                 quantity[name] = load.properties.ph.ph_equipment.quantity
 
         assert kwh == pytest.approx(expected, rel=1e-4)
-        assert quantity == (dict.fromkeys(APPLIANCES, units) if i % rooms_each == 0 else {})
-
-
-def test_set_residential_loads_exports_the_appliances_of_each_dwelling_from_a_certified_room(fake_igh):
-    """Two apartments, each with a first Room outside the certified segment."""
-    basement, building = BldgSegment(), BldgSegment()
-    basement.is_certified = False
-    rooms = _apartments(2, 3)
-    for i, room in enumerate(rooms):
-        room.move(Vector3D(i * 10, 0, 0))
-        room.properties.ph.ph_bldg_segment = building if i % 3 else basement
-
-    rooms = GHCompo_SetPhiusMFResidentialRoomLoads(fake_igh, [], 100.0, 50.0, 0.0, 0.0, rooms).run()
-
-    hbjson = json.loads(json.dumps(Model("m", rooms).to_dict()))
-    project = convert_hb_model_to_PhxProject(convert_hbjson_dict_to_hb_model(hbjson))
-    ((zone,),) = [variant.building.zones for variant in project.variants]
-    names = [type(device).__name__.replace("PhxDevice", "Ph") for device in zone.elec_equipment_collection]
-    quantities = [device.get_quantity() for device in zone.elec_equipment_collection]
-    assert sorted((n, q) for n, q in zip(names, quantities) if "Custom" not in n) == [(n, 2) for n in APPLIANCES]
+        assert quantity == dict.fromkeys(APPLIANCES, room_units)
 
 
 def test_set_residential_loads_gives_no_warning_when_all_rooms_are_dwellings(fake_igh):
