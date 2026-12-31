@@ -19,6 +19,7 @@ import pytest
 from honeybee.model import Model
 from honeybee.room import Room
 from honeybee_energy.lib.programtypes import office_program
+from honeybee_energy_ph.load.ph_equipment import PhDishwasher
 from honeybee_energy_ph.properties.load.people import PhDwellings
 from honeybee_ph.bldg_segment import BldgSegment
 from honeybee_ph.space import Space, SpaceFloor, SpaceFloorSegment, SpaceVolume
@@ -361,6 +362,33 @@ def test_set_residential_loads_gives_each_dwelling_unit_one_set_of_appliances(fa
 
         assert kwh == pytest.approx(expected, rel=1e-4)
         assert quantity == (dict.fromkeys(APPLIANCES, units) if i % rooms_each == 0 else {})
+
+
+@pytest.mark.parametrize(
+    "quantity, per_unit",
+    [("2", 2), ("2.0", 2), (2, 2), (0, 1), ("0", 1), (" ", 1), (None, 1), ("None", 1)],
+)
+def test_set_residential_loads_preserves_one_aggregate_appliance_count_in_hbjson(fake_igh, quantity, per_unit):
+    """Legacy text counts use the same per-unit kWh as a numeric input and scale once across three units."""
+    dishwasher = PhDishwasher.phius_default()
+    dishwasher.quantity = quantity
+    numeric = PhDishwasher.phius_default()
+    numeric.quantity = per_unit
+    rooms = GHCompo_SetPhiusMFResidentialRoomLoads(
+        fake_igh, [dishwasher], 0.0, 0.0, 0.0, 0.0, _apartments(1, 2, units=3)
+    ).run()
+
+    assert dishwasher.quantity == quantity
+    hbjson = json.loads(json.dumps(Model("m", rooms).to_dict()))
+    restored = Model.from_dict(hbjson)
+    assert len(restored.rooms) == 2
+    counts = []
+    for room in restored.rooms:
+        (load,) = [p for p in room.properties.energy.process_loads if p.display_name == "PhDishwasher"]
+        assert load.watts * sum(load.schedule.values()) / 1000 == pytest.approx(numeric.annual_energy_kWh() * 3 / 2)
+        if load.properties.ph.ph_equipment is not None:
+            counts.append(load.properties.ph.ph_equipment.quantity)
+    assert counts == [per_unit * 3]
 
 
 def test_set_residential_loads_exports_the_appliances_of_each_dwelling_from_a_certified_room(fake_igh):
